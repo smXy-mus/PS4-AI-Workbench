@@ -26,8 +26,7 @@ unsigned wb_ps4_keyboard_poll(void) {
     OrbisKeyboardData state;
     unsigned pressed = 0;
     int ctrl;
-    int shift;
-    int seen[256] = {0};
+    unsigned char seen[256] = {0};
 
     if (!keyboard_start()) return 0;
     memset(&state, 0, sizeof(state));
@@ -36,7 +35,6 @@ unsigned wb_ps4_keyboard_poll(void) {
     if (state.nkeys < 0) state.nkeys = 0;
     if (state.nkeys > 32) state.nkeys = 32;
     ctrl = (state.mods & (ORBIS_KEYBOARD_MOD_LEFT_CTRL | ORBIS_KEYBOARD_MOD_RIGHT_CTRL)) != 0;
-    shift = (state.mods & (ORBIS_KEYBOARD_MOD_LEFT_SHIFT | ORBIS_KEYBOARD_MOD_RIGHT_SHIFT)) != 0;
 
     for (int i = 0; i < state.nkeys; ++i) {
         unsigned key = state.keycodes[i];
@@ -70,7 +68,6 @@ unsigned wb_ps4_keyboard_poll(void) {
         }
     }
 
-    (void)shift;
     memcpy(key_was_down, seen, sizeof(key_was_down));
     return pressed;
 }
