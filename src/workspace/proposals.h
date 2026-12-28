@@ -2,6 +2,7 @@
 #define WORKBENCH_PROPOSALS_H
 
 #include "workspace_c.h"
+#include "diff.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -59,6 +60,11 @@ WbProposalResult wb_proposals_stage_update(
 
 const WbProposal* wb_proposals_get(const WbProposalStore* store, uint32_t proposal_id);
 int wb_proposals_discard(WbProposalStore* store, uint32_t proposal_id);
+
+/* Render a proposal's captured before/after text; never modifies workspace files. */
+int wb_proposals_render_diff(
+    const WbProposalStore* store, uint32_t proposal_id,
+    char* output, size_t output_capacity, size_t* output_length);
 
 /* Stable non-cryptographic fingerprints for stale-proposal detection and UI display. */
 uint64_t wb_proposals_hash64(const char* bytes, size_t length);
