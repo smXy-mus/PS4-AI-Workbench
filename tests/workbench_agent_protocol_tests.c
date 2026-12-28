@@ -51,6 +51,22 @@ int main(void) {
     assert(!wb_agent_build_request("model", "{}", "[]", 1024, request, sizeof(request)));
     assert(!wb_agent_build_request("model", "[]", "{}", 0, request, sizeof(request)));
 
+
+    {
+        const char *parallel =
+            "{\"choices\":[{\"message\":{\"content\":null,\"tool_calls\":["
+            "{\"id\":\"a\",\"function\":{\"name\":\"read_workspace_file\",\"arguments\":\"{}\"}},"
+            "{\"id\":\"b\",\"function\":{\"name\":\"read_workspace_file\",\"arguments\":\"{}\"}}]}}]}";
+        const char *empty_calls =
+            "{\"choices\":[{\"message\":{\"content\":\"No tool needed.\",\"tool_calls\":[]}}]}";
+        assert(!wb_agent_parse_completion(parallel, strlen(parallel), &reply));
+        assert(wb_agent_parse_completion(empty_calls, strlen(empty_calls), &reply));
+        assert(!reply.has_tool_calls && !strcmp(reply.content, "No tool needed."));
+    }
+    assert(wb_agent_append_message("[ \\n ]", "{\"role\":\"user\",\"content\":\"next\"}",
+                                   next_messages, sizeof(next_messages)));
+    assert(!strcmp(next_messages, "[{\"role\":\"user\",\"content\":\"next\"}]"));
+
     assert(!wb_agent_parse_completion("{broken", 7, &reply));
     assert(!wb_agent_parse_completion(response, WB_AGENT_RESPONSE_MAX + 1u, &reply));
 
