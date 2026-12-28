@@ -2,7 +2,7 @@ name: Host tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, garlic-integration]
   pull_request:
 
 jobs:
