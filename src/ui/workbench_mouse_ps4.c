@@ -51,6 +51,8 @@ static int load_mouse_library(void) {
         module = (int32_t)sceKernelLoadStartModule(path, 0, NULL, 0, NULL, NULL);
         if (module >= 0) break;
     }
+    if (module < 0)
+        module = (int32_t)sceKernelLoadStartModule("/system/common/lib/libSceMouse.sprx", 0, NULL, 0, NULL, NULL);
     return module;
 }
 
