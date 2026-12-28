@@ -13,7 +13,7 @@ The requirements below describe the target UX. They are not a claim that every i
 - The pinned Garlic source exposes the system IME dialog through OPTIONS; its source comments mention USB-keyboard text entry there.
 - A PS4 keyboard adapter polls the OpenOrbis keyboard API while Workbench is open. Arrow keys navigate, Enter opens, Escape backs out, and Ctrl+Z/Ctrl+Y invoke preview undo/redo. Garlic's IME remains the text-entry path.
 - A native mouse adapter now resolves `libSceMouse` at runtime so a missing mouse module does not block controller startup. It reads relative motion, three button states, and wheel samples.
-- The explorer has a pointer, wheel navigation, single-click row selection, double-click file/folder activation, and right-click back. Hit-testing uses the same row geometry and font metrics as Garlic's settings renderer.
+- The explorer has a pointer, wheel navigation, single-click row selection, double-click file/folder activation, and right-click back. Double-clicking in a text preview opens Garlic's text-entry flow. Hit-testing uses the same row geometry and font metrics as Garlic's settings renderer.
 - Mouse text selection, drag-resizing, tab management, keyboard search/quick-open, and automatic input-mode switching are still not implemented. These adapters are source-integrated and host-compiled, but still require a real PS4 build and USB-device test.
 
 ## Input architecture
