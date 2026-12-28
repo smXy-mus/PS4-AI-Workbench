@@ -339,7 +339,8 @@ int wb_agent_format_initial_messages(const char *system_prompt, const char *user
 int wb_agent_append_message(const char *messages_json, const char *message_json,
                             char *out, size_t capacity) {
     size_t n;
-    Json j; Value array, message;
+    Json array_parser, message_parser; Value array, message;
+    int empty;
     if (!messages_json || !message_json || !out || !capacity ||
         !validate_json_type(messages_json, 'a') || !validate_json_type(message_json, 'o')) return 0;
     n = strlen(messages_json);
@@ -347,13 +348,14 @@ int wb_agent_append_message(const char *messages_json, const char *message_json,
                  messages_json[n - 1] == '\r' || messages_json[n - 1] == '\t')) --n;
     if (n < 2 || messages_json[n - 1] != ']') return 0;
     if (n + strlen(message_json) + 2 >= capacity) return 0;
+    array_parser.p = messages_json; array_parser.n = n; array_parser.pos = 0;
+    if (!value(&array_parser, &array, 0) || array.type != 'a') return 0;
+    empty = array_empty(&array_parser, array);
+    message_parser.p = message_json; message_parser.n = strlen(message_json); message_parser.pos = 0;
+    if (!value(&message_parser, &message, 0) || message.type != 'o') return 0;
     memcpy(out, messages_json, n - 1);
     out[n - 1] = 0;
-    j.p = messages_json; j.n = n; j.pos = 0;
-    if (!value(&j, &array, 0) || array.type != 'a') return 0;
-    j.p = message_json; j.n = strlen(message_json); j.pos = 0;
-    if (!value(&j, &message, 0) || message.type != 'o') return 0;
-    if (!array_empty(&j, array)) out[n - 1] = ',';
+    if (!empty) out[n - 1] = ',';
     else out[n - 1] = 0;
     strcat(out, message_json);
     strcat(out, "]");
