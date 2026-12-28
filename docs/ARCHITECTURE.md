@@ -47,6 +47,18 @@ The standalone API adapter remains useful for host-side development and protocol
 - **tasks** — allowlisted validators and output capture.
 - **platform/ps4** — SDK-specific filesystem, input, graphics, and network integration.
 
+## Local-first universal assistant
+
+The product must work offline after installation and must remain useful with no workspace selected. General conversation, reasoning, explanations, summarization, translation, code help, and structured text generation are core features; file operations are only one optional tool family.
+
+The final runtime must use the already-loaded Garlic model through a same-process adapter. The OpenAI-compatible HTTP API is a development/diagnostic surface, not a required runtime dependency. Do not require a remote API, companion device, or internet connection. Never silently fall back to cloud inference.
+
+The adapter must preserve Garlic's inference-thread and GPU ownership rules, deliver progress/cancellation without blocking the UI, and pass bounded completion events to the agent orchestrator. Verify the actual pinned Garlic inference entry points before implementation; do not invent or call internal functions from an unsafe thread.
+
+The agent must support model-only turns with all tools disabled. Optional local tool families include deterministic utilities, text transforms, selected-text analysis, workspace read/search, staged file proposals, and a narrow settings allowlist. Unsupported online capabilities must be clearly marked unavailable offline.
+
+See [Local-first universal assistant contract](LOCAL_FIRST_ASSISTANT.md) for product scope, privacy boundary, resource policy, and offline acceptance tests.
+
 ## AI tool loop
 
 1. Build a task bundle from the user's prompt and selected workspace context.
