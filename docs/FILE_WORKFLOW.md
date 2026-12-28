@@ -1,0 +1,90 @@
+# Universal file workflow
+
+## User experience
+
+1. The user selects a workspace folder.
+2. The user adds files or folders to the current task, or chooses files from the workspace explorer.
+3. The application identifies each format and reports what can be extracted.
+4. The user describes the desired result in natural language.
+5. The Workbench sends a bounded task bundle to Garlic 27B.
+6. Garlic requests additional file context through declared tools when needed.
+7. The model proposes file creation, updates, or deletion; it does not apply them.
+8. The user reviews a multi-file diff and approves or rejects each change.
+9. Approved changes are applied with backups and an operation journal.
+10. The user exports the finished files or a ZIP archive to a chosen output folder.
+
+## File format support tiers
+
+### Tier 1 — native text
+
+TXT, Markdown, JSON, XML, YAML, CSV, INI, C, C++, headers, Java, JavaScript, TypeScript, Python, HTML, CSS, GLSL, and shell-script text.
+
+These formats can be read as text with encoding detection and bounded chunk reads. Preserve line endings and encoding when possible. Binary data disguised as text must be rejected safely.
+
+### Tier 2 — document extraction
+
+PDF, DOCX, XLSX, PPTX, and ODT require dedicated parsers or extraction libraries. The first implementation should extract text and basic structure only. It must not claim full-fidelity editing of these formats until round-trip tests exist.
+
+For document editing, create a new output document from extracted content or use a format-specific writer. Keep the original unchanged until the user approves the output.
+
+### Tier 3 — image and media
+
+PNG, JPEG, and other image formats require a vision-capable model endpoint or a separate image-analysis path. The 27B text model must not be assumed to understand raw image bytes.
+
+Audio and video require metadata inspection and optional transcription/decoding components. Do not pass raw media blobs into a text prompt.
+
+### Tier 4 — archives and unknown binaries
+
+ZIP and supported archive formats may be listed and selectively extracted into a temporary workspace after path traversal checks. Do not execute archive contents.
+
+Unknown binary formats are classified and copied unchanged unless a safe, format-specific adapter exists.
+
+## Initial limits
+
+These are conservative application limits, not Garlic API limits; make them configurable after device testing.
+
+- Maximum single text excerpt: 64 KiB.
+- Maximum extracted text per file per task: 256 KiB.
+- Maximum files in one task bundle: 32.
+- Maximum total extracted text before token budgeting: 512 KiB.
+- Maximum proposed output file size: 1 MiB per file in the first release.
+- Large files: chunk by line or byte range, with stable file identity and offsets.
+- Directory traversal: bounded depth and bounded entry count.
+
+The final request must be sized by token budget, not byte count alone. Tool schemas, system instructions, user prompt, history, excerpts, and generated output all share Garlic's context window.
+
+## AI tool behavior
+
+The model can:
+- list files within the selected workspace;
+- read bounded text ranges;
+- search text in eligible text files;
+- propose a new file;
+- propose a replacement or patch for an existing file;
+- propose deletion, which always requires a separate explicit confirmation.
+
+The model cannot:
+- choose or change the workspace root;
+- access arbitrary absolute paths;
+- escape the workspace through `..`, symlinks, or archive paths;
+- execute shell commands or binaries;
+- silently overwrite or delete files;
+- access console system, title, save-data, or other applications' private data.
+
+## Output and provenance
+
+Every proposed output records:
+- task ID and timestamp;
+- source file paths and content hashes;
+- model/backend identity reported by Garlic;
+- requested operation;
+- proposed content hash;
+- user decision;
+- applied output path and backup path, if approved.
+
+Export should support:
+- a folder containing the finished files;
+- a ZIP of the finished files;
+- a patch/diff bundle for source-code tasks.
+
+Never label a result as verified unless the relevant parser, validator, or allowlisted test actually ran and passed.
