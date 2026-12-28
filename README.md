@@ -10,22 +10,22 @@ This project builds on the open-source Garlic LLM application rather than reimpl
 
 ## Current status
 
-**Stage: first native explorer screen implemented in the overlay; integrated PS4 build not yet verified.**
+**Stage: native explorer, bounded text preview, and backup-protected manual text editing implemented in the overlay; integrated PS4 build not yet verified.**
 
 Implemented on branch `workbench-gui`:
 - Garlic 1.23 pinned source bootstrap and additive workspace overlay.
-- C99 workspace path validation, directory listing, and bounded text reads.
+- C99 workspace path validation, directory listing, bounded text reads, and conflict-checked atomic text replacement.
 - Native Workbench explorer screen rendered through Garlic's existing UI.
 - OPTIONS + TRIANGLE opens/closes the explorer without replacing the normal chat controls.
 - DualShock 4 navigation: Up/Down select, Cross opens, Circle goes back, Triangle closes, Square creates an empty file.
 - Workspace root: `/data/workbench`.
-- Text-file preview with a bounded preview; binary/oversized files are reported as unsupported by the text viewer.
-- Host CI remains separate from the upstream PS4 SDK build.
+- Bounded text preview and single-file text editing through Garlic's keyboard (up to 4095 bytes).
+- Text saves create a private backup under `.wb-backups/`, write through a temporary file, and refuse to save if the source changed since it was opened.
+- CI checks the overlay against the pinned Garlic 1.23 `ui.h`, patches the real pinned `main.c` twice to verify idempotence, builds the host modules, and runs workspace tests.
 
 Not yet implemented or verified:
-- The overlay has not yet been run against a full Garlic checkout and compiled with OpenOrbis.
-- File editing/saving, tabs, search, diff approval, backups, rollback, and export.
-- Garlic tool-call dispatcher and AI task composer.
+- The overlay has not yet been compiled with the OpenOrbis PS4 toolchain or launched on a console.
+- Tabs, undo/redo, search, AI task composer, Garlic tool-call dispatcher, AI diff review, operation journal, rollback, and export.
 - Firmware 14.05 launch and 27B memory behavior.
 - Installable PKG and on-console input acceptance.
 
@@ -40,9 +40,9 @@ Not yet implemented or verified:
 ## Safety principles
 
 - All paths are relative to `/data/workbench`.
-- The current explorer only reads files and creates new empty files.
-- Existing file contents are not overwritten.
-- The model must only propose changes; future write/apply support will require explicit review.
+- Manual text edits require the user to open the file and confirm the edited text through Garlic's keyboard.
+- Manual saves are atomic, create a backup first, and compare the original bytes to prevent overwriting an externally changed file.
+- The AI tool layer is not connected to writes: the model cannot silently apply changes.
 - No arbitrary shell or process execution is exposed to the model.
 - Binary formats require dedicated parsers; raw binary bytes are not sent as text.
 
