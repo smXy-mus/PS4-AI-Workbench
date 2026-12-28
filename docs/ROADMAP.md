@@ -32,7 +32,7 @@
 - [ ] Add context budgeting, busy handling, and API error recovery.
 - [ ] Verify multi-step tool calling on the 27B on device.
 
-## Phase 3 — Workbench UI
+## Phase 3 — Workbench UI\n- [ ] Add a general assistant home/chat view independent of the file explorer.\n- [ ] Add task categories for general help, writing, reasoning, code, and optional workspace tasks.\n- [ ] Add local conversation history and resume/delete/export controls.
 - [x] Native explorer screen using Garlic's existing renderer.
 - [x] DualShock 4 navigation and empty-file creation.
 - [x] USB keyboard navigation, filtering, and workspace-relative quick-open.
@@ -65,6 +65,6 @@
 - [ ] Verify backups, conflict handling, proposal apply/discard, and recovery.
 - [ ] Publish source, notices, build steps, and known limitations.
 
-## Beta release gate
+## Offline-first release gate\n\nA release cannot be called local-first unless general chat works with no workspace selected while the console is disconnected from the internet, no external requests are observed, and the same-process Garlic adapter is active. File-edit functionality alone does not satisfy the product requirement.\n\n## Beta release gate
 
 A beta is ready only when the live agent loop and task UI are connected, the integrated PKG builds reproducibly, and a tester can install and launch it on actual PS4 hardware. The first beta may restrict editing to supported text files; unsupported formats must be clearly identified rather than silently mishandled. Firmware and model capabilities must be listed only for configurations actually verified.
