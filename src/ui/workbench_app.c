@@ -143,7 +143,8 @@ static void create_empty(WbKeyboardFn keyboard) {
 void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
     if (!active) return;
     if (in_preview) {
-        if (pressed & (0x00000002u | 0x00000004u)) in_preview = 0;
+        if (pressed & 0x00000002u) in_preview = 0;      /* Circle: back to list */
+        else if (pressed & 0x00000004u) active = 0;    /* Triangle: close Workbench */
         return;
     }
     if (pressed & 0x00000002u) { go_parent(); return; } /* Circle */
