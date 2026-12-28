@@ -251,8 +251,8 @@ int wb_workspace_replace_text(
     if (!ws || !relative_path || !expected_original || !new_content ||
         !backup_relative || backup_capacity == 0 ||
         expected_length > 1024u * 1024u || new_length > 1024u * 1024u ||
-        memchr(expected_original, '\\0', expected_length) ||
-        memchr(new_content, '\\0', new_length)) return 0;
+        memchr(expected_original, '\0', expected_length) ||
+        memchr(new_content, '\0', new_length)) return 0;
 
     if (!wb_join(joined, sizeof(joined), ws->root, relative_path) ||
         lstat(joined, &link_st) != 0 || S_ISLNK(link_st.st_mode) ||
@@ -309,7 +309,7 @@ int wb_workspace_replace_text(
     slash = strrchr(parent, '/');
     if (slash) {
         int dirfd;
-        *slash = '\\0';
+        *slash = '\0';
         dirfd = open(parent, O_RDONLY);
         if (dirfd >= 0) { (void)fsync(dirfd); close(dirfd); }
     }
