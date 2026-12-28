@@ -21,6 +21,38 @@ if include not in text:
         raise SystemExit("Cannot safely locate Garlic ui.h include")
     text = text.replace(anchor, anchor + "\n" + include, 1)
 
+api_begin_anchor = """    api_busy = 1;
+    show_chat();
+}"""
+api_begin_replacement = """    api_busy = 1;
+    if (wb_app_active()) {
+        ui_backdrop_draw();
+        wb_app_draw();
+        present();
+    } else show_chat();
+}"""
+if api_begin_replacement not in text:
+    if text.count(api_begin_anchor) != 1:
+        raise SystemExit("Cannot safely locate Garlic API begin renderer")
+    text = text.replace(api_begin_anchor, api_begin_replacement, 1)
+
+api_step_anchor = """    api_step_n = produced, api_step_t = t;
+    show_chat();
+    return (read_buttons() & ORBIS_PAD_BUTTON_CIRCLE) != 0;
+}"""
+api_step_replacement = """    api_step_n = produced, api_step_t = t;
+    if (wb_app_active()) {
+        ui_backdrop_draw();
+        wb_app_draw();
+        present();
+    } else show_chat();
+    return (read_buttons() & ORBIS_PAD_BUTTON_CIRCLE) != 0;
+}"""
+if api_step_replacement not in text:
+    if text.count(api_step_anchor) != 1:
+        raise SystemExit("Cannot safely locate Garlic API progress renderer")
+    text = text.replace(api_step_anchor, api_step_replacement, 1)
+
 anchor = """        uint32_t pressed = buttons & ~prev;
         prev = buttons;
         if (generating) {"""
