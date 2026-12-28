@@ -22,14 +22,18 @@ This document follows the API section of the pinned upstream README at commit `6
 
 1. Query `/health`; if busy, wait according to `Retry-After` and retry with a bounded timeout.
 2. Query `/v1/models`; require a loaded model entry identifying the 27B and read `context_length`.
-3. Build a compact system instruction, user task, selected file excerpts, and the six tool definitions from `src/ai/tool_catalog.json`.
+3. Build a compact system instruction, user task, selected file excerpts, and the five allowlisted tool definitions from `src/ai/tool_catalog.json`.
 4. Send `POST /v1/chat/completions` with `parallel_tool_calls: false`.
 5. If the assistant returns `tool_calls`, validate each call against the local allowlist and JSON schema.
-6. Execute read-only tools (list/read/search) against the selected workspace only.
-7. Stage create/update/delete proposals. Never apply them inside the tool dispatcher.
+6. Pass each call to `wb_tools_dispatch()` with the active workspace and proposal store. The dispatcher validates the function name, argument object, field types, path policy, and per-operation limits.
+7. Execute list/read/search against the selected workspace; create/update only stage proposals. The dispatcher has no delete, shell, process, or direct-apply tool.
 8. Append each tool result with the matching `tool_call_id`, then send the updated conversation.
 9. Stop on a final assistant answer, a cancellation, a context error, a bounded iteration limit, or an unrecoverable API error.
 10. Show staged changes in the diff UI; only explicit user approval can apply them.
+
+## Current code boundary
+
+`src/ai/workbench_tools.c` implements the allowlisted JSON dispatcher and is included by the Garlic overlay script. Host tests exercise recursive listing, bounded reads, literal search, proposal staging, traversal rejection, and unknown-tool rejection. The remaining integration task is to connect Garlic's generated `ApiToolCall` objects and `role: tool` response messages to this dispatcher in the main model-turn coordinator. Do not implement this by making a blocking loopback HTTP request from Garlic's own model thread: the API server schedules inference on that same main thread.
 
 ## Failure handling
 
