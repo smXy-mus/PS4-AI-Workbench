@@ -1,6 +1,7 @@
 #define _XOPEN_SOURCE 700
 #include "workbench_app.h"
 #include "workspace_c.h"
+#include "proposals.h"
 #include "ui.h"
 #include "workbench_input_ps4.h"
 
@@ -18,6 +19,12 @@
 #define WB_UI_ROOT "/data/workbench"
 
 static WbWorkspace workspace;
+static WbProposalStore proposal_store;
+static int proposal_store_ready;
+static int in_review;
+static int review_selected;
+static int review_confirm_armed;
+static char review_diff[WB_UI_TEXT];
 static WbEntry entries[WB_UI_ENTRIES];
 static size_t entry_count;
 static char cwd[WB_PATH_MAX];
@@ -140,11 +147,64 @@ void wb_app_toggle(void) {
     selected = 0;
     first_visible = 0;
     in_preview = 0;
+    in_review = 0;
+    (void)wb_app_proposals();
     active = 1;
     refresh();
 }
 
 int wb_app_active(void) { return active; }
+
+WbProposalStore* wb_app_proposals(void) {
+    if (!proposal_store_ready) { wb_proposals_init(&proposal_store); proposal_store_ready = 1; }
+    return &proposal_store;
+}
+
+static int proposal_count(void) {
+    int count = 0;
+    WbProposalStore* store = wb_app_proposals();
+    for (size_t i = 0; i < WB_PROPOSAL_MAX_ITEMS; ++i)
+        if (store->items[i].pending) ++count;
+    return count;
+}
+
+static const WbProposal* proposal_by_index(int index) {
+    WbProposalStore* store = wb_app_proposals();
+    for (size_t i = 0; i < WB_PROPOSAL_MAX_ITEMS; ++i)
+        if (store->items[i].pending && index-- == 0) return &store->items[i];
+    return NULL;
+}
+
+static void review_apply(void) {
+    const WbProposal* p = proposal_by_index(review_selected);
+    WbProposalResult result;
+    char backup[WB_PATH_MAX];
+    if (!p) { toast = "No pending proposals"; return; }
+    if (!review_confirm_armed) {
+        review_confirm_armed = 1;
+        toast = "Press Cross again to confirm Apply";
+        return;
+    }
+    if (p->kind == WB_PROPOSAL_UPDATE)
+        result = wb_proposals_apply_update(wb_app_proposals(), &workspace, p->id, backup, sizeof(backup));
+    else result = wb_proposals_apply_create(wb_app_proposals(), &workspace, p->id);
+    review_confirm_armed = 0;
+    toast = result == WB_PROPOSAL_OK ? "Applied; proposal retained for review" : "Apply failed; check file and path";
+}
+
+static void review_discard(void) {
+    const WbProposal* p = proposal_by_index(review_selected);
+    if (!p) { toast = "No pending proposals"; return; }
+    if (!review_confirm_armed) {
+        review_confirm_armed = 1;
+        toast = "Press Square again to confirm Discard";
+        return;
+    }
+    wb_proposals_discard(wb_app_proposals(), p->id);
+    review_confirm_armed = 0;
+    if (review_selected >= proposal_count()) review_selected = proposal_count() ? proposal_count() - 1 : 0;
+    toast = "Proposal discarded";
+}
 
 static void open_file_path(const char *path) {
     size_t n = 0;
@@ -391,6 +451,24 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         if (mouse_was_preview && (mouse.pressed & 2u)) { in_preview = 0; preview_editable = 0; }
         if (!mouse_was_preview && (mouse.pressed & 2u)) go_parent();
     }
+    if (in_review) {
+        if (pressed & (WB_INPUT_CIRCLE | WB_INPUT_LEFT)) { in_review = 0; review_confirm_armed = 0; return; }
+        if (pressed & (WB_INPUT_UP | WB_INPUT_DOWN)) {
+            int count = proposal_count();
+            if (count) {
+                review_selected += (pressed & WB_INPUT_UP) ? -1 : 1;
+                if (review_selected < 0) review_selected = 0;
+                if (review_selected >= count) review_selected = count - 1;
+            }
+            review_confirm_armed = 0;
+            return;
+        }
+        if (pressed & WB_INPUT_CROSS) { review_apply(); return; }
+        if (pressed & 0x00000040u) { review_discard(); return; }
+        if (pressed & 0x00000004u) { active = 0; in_review = 0; return; }
+        return;
+    }
+    if (pressed & WB_INPUT_CTRL_R) { in_review = 1; review_selected = 0; review_confirm_armed = 0; toast = NULL; return; }
     if (in_preview) {
         if (pressed & (0x00000002u | WB_INPUT_CIRCLE)) { in_preview = 0; preview_editable = 0; } /* Circle / Escape */
         else if (pressed & 0x00000004u) { active = 0; preview_editable = 0; } /* Triangle */
@@ -413,6 +491,30 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
 
 void wb_app_draw(void) {
     if (!active) return;
+    if (in_review) {
+        const WbProposal* p = proposal_by_index(review_selected);
+        if (!p) {
+            SetRow rows[1] = {{"No pending proposals", NULL, NULL, SR_INFO, 0}};
+            draw_settings_page("Workbench · Review", "Proposal queue", rows, 1, 0,
+                "Ctrl+R review · Circle back · Triangle close", toast, toast ? 1.0f : 0.0f);
+        } else {
+            size_t diff_length = 0;
+            char detail[WB_UI_TEXT];
+            char heading[256];
+            (void)wb_proposals_render_diff(wb_app_proposals(), p->id, review_diff, sizeof(review_diff), &diff_length);
+            snprintf(heading, sizeof(heading), "%s · %s · %d/%d",
+                p->kind == WB_PROPOSAL_CREATE ? "Create" : "Update", p->path,
+                review_selected + 1, proposal_count());
+            snprintf(detail, sizeof(detail), "Reason: %.350s\n\n%s",
+                p->reason, diff_length ? review_diff : "[Diff unavailable]");
+            SetRow rows[2] = {{"Apply", "Cross twice to confirm", NULL, SR_ACTION, 0},
+                              {"Discard", "Square twice to confirm", NULL, SR_ACTION, 0}};
+            draw_settings_page(heading, "Review captured changes", rows, 2, 0,
+                detail, toast, toast ? 1.0f : 0.0f);
+        }
+        draw_mouse_cursor();
+        return;
+    }
     if (in_preview) {
         SetRow rows[1] = {{"Text preview", NULL, NULL, SR_INFO, 0}};
         draw_settings_page("Workbench", preview_editable ? "Text · double-click edit · □ Edit/save · L1 Undo · R1 Redo" : "File preview",
