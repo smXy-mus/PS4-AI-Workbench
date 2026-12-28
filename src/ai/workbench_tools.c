@@ -331,7 +331,7 @@ int wb_tools_dispatch(const WbWorkspace *workspace, WbProposalStore *proposals,
         int recursive = bool_field(f, nf, "recursive", 0, &ok);
         long max = number_field(f, nf, "max_entries", 100, &ok);
         ListContext ctx;
-        if (!ok || !fields_allowed(f, nf, allowed, 3) || !directory || max < 1 || max > 200) result_error(&w, "Invalid list arguments.");
+        if (!ok || !fields_allowed(f, nf, allowed, 3) || !directory || is_internal_path(directory) || max < 1 || max > 200) result_error(&w, "Invalid list arguments.");
         else {
             ctx.workspace = workspace; ctx.writer = &w; ctx.limit = (size_t)max; ctx.count = 0; ctx.depth = 0; ctx.first = 1; ctx.recursive = recursive;
             result_ok(&w); writer_str(&w, "[");
@@ -361,7 +361,7 @@ int wb_tools_dispatch(const WbWorkspace *workspace, WbProposalStore *proposals,
         const char *extension = string_field(f, nf, "extension", 0);
         long max = number_field(f, nf, "max_matches", 50, &ok);
         SearchContext ctx;
-        if (!ok || !fields_allowed(f, nf, allowed, 4) || !query || !query[0] || strlen(query) > 512 || max < 1 || max > 100) result_error(&w, "Invalid search arguments.");
+        if (!ok || !fields_allowed(f, nf, allowed, 4) || !query || !query[0] || strlen(query) > 512 || is_internal_path(directory) || max < 1 || max > 100) result_error(&w, "Invalid search arguments.");
         else {
             ctx.workspace = workspace; ctx.writer = &w; ctx.query = query; ctx.query_n = strlen(query); ctx.extension = extension; ctx.limit = (size_t)max; ctx.count = 0; ctx.visited = 0; ctx.depth = 0; ctx.first = 1;
             {
