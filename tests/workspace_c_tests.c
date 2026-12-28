@@ -63,15 +63,15 @@ int main(void) {
     assert(!wb_workspace_resolve_new(&ws, "../new.txt", buffer, sizeof(buffer)));
     assert(!wb_workspace_resolve_new(&ws, "readme.txt", buffer, sizeof(buffer)));
 
-    assert(wb_workspace_replace_text(&ws, "readme.txt", "alpha\\nbeta\\n", 11,
-                                     "changed\\n", 8, backup_rel, sizeof(backup_rel)));
+    assert(wb_workspace_replace_text(&ws, "readme.txt", "alpha\nbeta\n", 11,
+                                     "changed\n", 8, backup_rel, sizeof(backup_rel)));
     assert(strncmp(backup_rel, ".wb-backups/wb-", 15) == 0);
     assert(wb_workspace_read_text(&ws, "readme.txt", buffer, sizeof(buffer), &length));
-    assert(length == 8 && !strcmp(buffer, "changed\\n"));
+    assert(length == 8 && !strcmp(buffer, "changed\n"));
     assert(wb_workspace_read_text(&ws, backup_rel, backup_buffer, sizeof(backup_buffer), &backup_length));
-    assert(backup_length == 11 && !strcmp(backup_buffer, "alpha\\nbeta\\n"));
-    assert(!wb_workspace_replace_text(&ws, "readme.txt", "alpha\\nbeta\\n", 11,
-                                      "lost update\\n", 12, backup_rel, sizeof(backup_rel)));
+    assert(backup_length == 11 && !strcmp(backup_buffer, "alpha\nbeta\n"));
+    assert(!wb_workspace_replace_text(&ws, "readme.txt", "alpha\nbeta\n", 11,
+                                      "lost update\n", 12, backup_rel, sizeof(backup_rel)));
 
     seen = 0;
     assert(wb_workspace_list(&ws, "", 50, count_entry, NULL) >= 3);
