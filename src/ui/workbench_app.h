@@ -8,4 +8,7 @@ int wb_app_active(void);
 void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard);
 void wb_app_draw(void);
 
+#include "proposals.h"
+WbProposalStore* wb_app_proposals(void);
+
 #endif
