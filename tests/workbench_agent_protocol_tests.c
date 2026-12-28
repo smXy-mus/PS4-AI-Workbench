@@ -11,6 +11,7 @@ int main(void) {
         "\"finish_reason\":\"tool_calls\"}]}";
     WbAgentReply reply;
     char assistant[140000], result[140000];
+    char messages[12000], next_messages[16000], request[24000];
 
     assert(wb_agent_parse_completion(response, strlen(response), &reply));
     assert(reply.has_tool_calls && reply.call_count == 1);
@@ -29,6 +30,21 @@ int main(void) {
     assert(strstr(result, "\\nnext") != NULL);
 
     assert(!wb_agent_parse_completion("{\"choices\":[]}", 14, &reply));
+
+    assert(wb_agent_format_initial_messages("You are a careful file agent.", "Create a notes file.",
+                                             messages, sizeof(messages)));
+    assert(strstr(messages, "\"role\":\"system\"") != NULL);
+    assert(wb_agent_append_message(messages, assistant, next_messages, sizeof(next_messages)));
+    assert(wb_agent_append_message(next_messages, result, messages, sizeof(messages)));
+    assert(wb_agent_build_request("Ternary Bonsai 2.5 27B", messages,
+             "[{\"type\":\"function\",\"function\":{\"name\":\"read_workspace_file\"}}]",
+             1024, request, sizeof(request)));
+    assert(strstr(request, "\"parallel_tool_calls\":false") != NULL);
+    assert(strstr(request, "\"stream\":false") != NULL);
+    assert(strstr(request, "\"max_tokens\":1024") != NULL);
+    assert(!wb_agent_build_request("model", "{}", "[]", 1024, request, sizeof(request)));
+    assert(!wb_agent_build_request("model", "[]", "{}", 0, request, sizeof(request)));
+
     assert(!wb_agent_parse_completion("{broken", 7, &reply));
     assert(!wb_agent_parse_completion(response, WB_AGENT_RESPONSE_MAX + 1u, &reply));
 
