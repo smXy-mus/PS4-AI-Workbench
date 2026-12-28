@@ -238,8 +238,8 @@ int wb_workspace_replace_text(
     size_t backup_capacity) {
 
     char joined[WB_PATH_MAX], target[WB_PATH_MAX], backup_dir[WB_PATH_MAX];
-    char backup_real[PATH_MAX], backup_template[WB_PATH_MAX + 32];
-    char temp_template[WB_PATH_MAX + 32], backup_name[WB_PATH_MAX];
+    char backup_real[PATH_MAX], backup_template[WB_PATH_MAX + 32] = {0};
+    char temp_template[WB_PATH_MAX + 32] = {0}, backup_name[WB_PATH_MAX];
     char parent[WB_PATH_MAX];
     struct stat link_st, old_st, backup_st;
     char* old_data = NULL;
