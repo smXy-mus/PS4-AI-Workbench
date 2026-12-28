@@ -10,8 +10,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout pinned Garlic source
+        uses: actions/checkout@v4
+        with:
+          repository: leonardo-alegria/garlic-llm
+          ref: 6b7dee70698a2dd21d0e9509316a23bff6e1557c
+          path: vendor/garlic-llm
+      - name: Verify Garlic main-loop patch (idempotent)
+        run: |
+          python3 scripts/patch_garlic_main.py
+          python3 scripts/patch_garlic_main.py
+          grep -q 'wb_app_handle(wb_buttons, keyboard)' vendor/garlic-llm/chat/main.c
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWORKBENCH_GARLIC_UI_DIR="$GITHUB_WORKSPACE/vendor/garlic-llm/chat"
       - name: Build
         run: cmake --build build --parallel 2
       - name: Test
