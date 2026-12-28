@@ -15,6 +15,7 @@ add_library(workbench_core
     src/workspace/proposals.c
     src/workspace/diff.c
     src/ai/workbench_tools.c
+    src/ai/workbench_agent_protocol.c
 )
 target_include_directories(workbench_core PUBLIC src src/workspace src/ai)
 
@@ -39,6 +40,10 @@ if(BUILD_TESTING)
     add_executable(workbench_tools_tests tests/workbench_tools_tests.c)
     target_link_libraries(workbench_tools_tests PRIVATE workbench_core)
     add_test(NAME workbench_tools_tests COMMAND workbench_tools_tests)
+
+    add_executable(workbench_agent_protocol_tests tests/workbench_agent_protocol_tests.c)
+    target_link_libraries(workbench_agent_protocol_tests PRIVATE workbench_core)
+    add_test(NAME workbench_agent_protocol_tests COMMAND workbench_agent_protocol_tests)
 
     add_executable(ui_mouse_hit_test tests/ui_mouse_hit_test.c)
     add_test(NAME ui_mouse_hit_test COMMAND ui_mouse_hit_test)
