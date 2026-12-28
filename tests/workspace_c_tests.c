@@ -1,4 +1,9 @@
 #define _XOPEN_SOURCE 700
+/* The tests intentionally use assert() for checks with side effects. Keep them
+ * active in Release builds, where CMake normally defines NDEBUG. */
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "workspace/workspace_c.h"
 
 #include <assert.h>
