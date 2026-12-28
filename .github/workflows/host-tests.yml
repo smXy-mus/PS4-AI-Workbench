@@ -1,64 +1,34 @@
-# PS4 AI Workbench
+name: Host tests
 
-A Garlic-based local AI file and coding workbench for **PS4 / PS4 Slim / PS4 Pro**, designed for **DualShock 4** and **keyboard + mouse**.
+on:
+  push:
+    branches: [main, garlic-integration, workbench-gui]
+  pull_request:
 
-The primary model target is **Ternary Bonsai 2.5 27B**, running through Garlic LLM's PS4-native inference engine. Workbench adds a safe workspace, file ingestion, AI tool calls, diff review, backups, and export.
-
-## Product direction
-
-This project builds on the open-source Garlic LLM application rather than reimplementing its PS4 GPU inference engine. The target is one integrated application: Garlic keeps the model loaded while Workbench screens and file tools operate in the same process.
-
-## Current status
-
-**Stage: native explorer, bounded text preview, and backup-protected manual text editing implemented in the overlay; integrated PS4 build not yet verified.**
-
-Implemented on branch `workbench-gui`:
-- Garlic 1.23 pinned source bootstrap and additive workspace overlay.
-- C99 workspace path validation, directory listing, bounded text reads, and conflict-checked atomic text replacement.
-- Bounded AI proposal queue: create/update proposals capture original and proposed text plus stable hashes without touching source files; explicit discard and fixed queue limits.
-- Native Workbench explorer screen rendered through Garlic's existing UI.
-- OPTIONS + TRIANGLE opens/closes the explorer without replacing the normal chat controls.
-- DualShock 4 navigation: Up/Down select, Cross opens, Circle goes back, Triangle closes, Square creates an empty file.
-- USB keyboard navigation: arrows, Enter, Escape; Ctrl+F filters the current folder, Ctrl+P opens a workspace-relative path, Ctrl+Z/Ctrl+Y undo/redo in preview.
-- Native USB mouse adapter: pointer, wheel navigation, click-to-select, double-click-to-open/edit, right-click back.
-- Workspace root: `/data/workbench`.
-- Bounded text preview and single-file text editing through Garlic's keyboard (up to 4095 bytes).
-- One-step L1 undo / R1 redo for the last saved edit; both operations create backups and refuse stale-file writes.
-- Text saves create a private backup under `.wb-backups/`, write through a temporary file, and refuse to save if the source changed since it was opened.
-- CI checks the overlay against the pinned Garlic 1.23 `ui.h`, patches the real pinned `main.c` and `ui.c` twice to verify idempotence, compiles the keyboard/mouse adapters on host stubs, and tests workspace plus mouse hit-testing.
-
-Not yet implemented or verified:
-- The overlay has not yet been compiled with the OpenOrbis PS4 toolchain or launched on a console.
-- Tabs, full source-editor key handling, mouse text selection/drag-resizing, AI task composer, Garlic tool-call dispatcher, diff UI, persistent proposal journal, apply/rollback, and export.
-- Firmware 14.05 launch and 27B memory behavior.
-- Installable PKG and on-console input acceptance.
-
-## Primary model and runtime
-
-- Model: **Ternary Bonsai 2.5 27B**.
-- Runtime: **Garlic LLM 1.23**.
-- The model weights are separate from this repository and must not be committed.
-- Garlic exposes an OpenAI-compatible API with tool calling; Workbench still needs its dispatcher.
-- Firmware 14.05 is a test target, not a confirmed supported version.
-
-## Safety principles
-
-- All paths are relative to `/data/workbench`.
-- Manual text edits require the user to open the file and confirm the edited text through Garlic's keyboard.
-- Manual saves are atomic, create a backup first, and compare the original bytes to prevent overwriting an externally changed file.
-- The AI tool layer is not connected to writes: the model cannot silently apply changes.
-- No arbitrary shell or process execution is exposed to the model.
-- Binary formats require dedicated parsers; raw binary bytes are not sent as text.
-
-## Licensing
-
-Garlic application code is GPL-3.0. Any distributed derivative must comply with that licence and preserve required notices/source availability. The model has its own licence and attribution. Do not copy model packages or weights into this repository.
-
-## Development
-
-- [Architecture](docs/ARCHITECTURE.md)
-- [Garlic 27B integration](docs/GARLIC_27B_INTEGRATION.md)
-- [Universal file workflow](docs/FILE_WORKFLOW.md)
-- [Input and UX](docs/INPUT_UX.md)
-- [Safety model](docs/SAFETY.md)
-- [Roadmap](docs/ROADMAP.md)
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout pinned Garlic source
+        uses: actions/checkout@v4
+        with:
+          repository: leonardo-alegria/garlic-llm
+          ref: 6b7dee70698a2dd21d0e9509316a23bff6e1557c
+          path: vendor/garlic-llm
+      - name: Apply Workbench overlay (idempotent)
+        run: |
+          bash scripts/apply_garlic_workbench.sh
+          bash scripts/apply_garlic_workbench.sh
+          grep -q 'wb_app_handle(wb_buttons, keyboard)' vendor/garlic-llm/chat/main.c
+          grep -q '#include "workbench_app.h"' vendor/garlic-llm/chat/main.c
+          ! grep -q 'workbench_.*\.c' vendor/garlic-llm/chat/main.c
+          grep -q 'workbench_ui_mouse.inc' vendor/garlic-llm/chat/ui.c
+          test -f vendor/garlic-llm/chat/workbench_agent_session.c
+          test -f vendor/garlic-llm/chat/workbench_agent_protocol.c
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWORKBENCH_GARLIC_UI_DIR="$GITHUB_WORKSPACE/vendor/garlic-llm/chat"
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
