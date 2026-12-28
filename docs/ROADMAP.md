@@ -1,43 +1,37 @@
 # Roadmap
 
 ## Phase 0 — Repository and runtime baseline
-- [x] Create project repository.
-- [x] Document product scope, UX, and safety model.
-- [x] Select Garlic LLM 1.23 as the inference foundation.
-- [x] Select Ternary Bonsai 2.5 27B as the primary model target.
-- [x] Document the Garlic API tool-call contract and file workflow.
-- [x] Pin Garlic 1.23 upstream revision and add reproducible checkout scripts.
-- [ ] Fetch the pinned source checkout into the build workspace.
-- [x] Inspect actual build inclusion points, model/API boundaries, and UI entry points.
-- [ ] Confirm PS4 homebrew SDK/toolchain and reproducible build.
-- [ ] Confirm firmware 14.05 launch and 27B model-load feasibility.
+- [x] Create project repository and document product scope.
+- [x] Select Garlic LLM 1.23 and Ternary Bonsai 2.5 27B.
+- [x] Pin upstream source and add reproducible checkout scripts.
+- [x] Inspect upstream build, API, engine, UI, and main-loop integration points.
+- [ ] Fetch pinned source and compile integrated PS4 target with OpenOrbis.
+- [ ] Confirm firmware 14.05 launch and 27B memory feasibility.
 
 ## Phase 1 — Workspace core
-- [ ] Workspace picker.
 - [x] Portable C/C++ workspace path sandbox, directory listing, and bounded text reads.
+- [ ] Workspace root picker and configurable root.
 - [ ] Text encoding and line-ending preservation.
 - [ ] File-format registry and binary detection.
 - [ ] Staged create/update/delete proposals.
 - [ ] Hashes, backups, operation journal, and rollback.
-- [ ] Run host-side tests for path traversal, symlink escape, and file transactions (tests are written; CI result not yet observed).
 
 ## Phase 2 — Garlic 27B integration
 - [x] Define restricted OpenAI-compatible tool catalog.
-- [ ] Integrate Workbench modules into the pinned Garlic source without replacing its inference engine.
-- [ ] Implement tool-call parser and dispatcher.
-- [ ] Implement request/context budgeting using `/v1/models`.
-- [ ] Handle busy queue, errors, streaming, and cancellation.
+- [x] Add pinned-source overlay for workspace module.
+- [ ] Implement and test Garlic tool-call dispatcher.
+- [ ] Implement context budgeting, busy handling, cancellation, and error recovery.
 - [ ] Verify multi-step tool calling on the 27B.
-- [ ] Verify reduced-memory and full-memory behavior on target hardware.
 
 ## Phase 3 — Workbench UI
-- [ ] Workspace explorer and file picker.
-- [ ] File preview and editor tabs.
+- [x] Native explorer screen using Garlic's existing renderer.
+- [x] DualShock 4 navigation and empty-file creation.
+- [x] Bounded text-file preview.
+- [ ] Editable text buffer, tabs, undo/redo, and search.
 - [ ] AI task composer and selected-file context.
 - [ ] Diff review with per-file accept/reject.
-- [ ] History and rollback screen.
-- [ ] Export folder and ZIP workflow.
-- [ ] DualShock 4 navigation and keyboard/mouse support.
+- [ ] History, rollback, and export screens.
+- [ ] Keyboard/mouse acceptance test.
 
 ## Phase 4 — Format adapters
 - [ ] Native text formats.
@@ -49,11 +43,10 @@
 
 ## Phase 5 — Packaging and validation
 - [ ] Reproducible integrated PKG build.
-- [ ] Install and launch test on PS4 Slim CUH-2208B.
+- [ ] Install and launch test on PS4 Slim.
 - [ ] Confirm 14.05 behavior; do not infer from nearby firmware versions.
 - [ ] 27B memory, context, and stability test.
-- [ ] Controller-only acceptance test.
-- [ ] Keyboard/mouse acceptance test.
+- [ ] Controller-only and keyboard/mouse acceptance tests.
 - [ ] Stress test large directories and files.
 - [ ] Verify backups, rollback, and export.
 - [ ] Publish source, notices, build steps, and known limitations.
