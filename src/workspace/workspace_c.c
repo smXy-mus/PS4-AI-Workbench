@@ -324,3 +324,64 @@ cleanup:
     free(old_data);
     return ok;
 }
+
+
+/* Walk each parent component from an opened workspace descriptor. openat() with
+ * O_NOFOLLOW prevents a symlink swap from redirecting creation outside root. */
+static int wb_open_parent_fd(const WbWorkspace* ws, const char* relative,
+                             char* basename, size_t basename_capacity) {
+    char copy[WB_PATH_MAX];
+    char* cursor;
+    char* slash;
+    int dirfd;
+    if (!ws || !relative || !wb_validate_relative(relative, 0) ||
+        strlen(relative) >= sizeof(copy)) return -1;
+    memcpy(copy, relative, strlen(relative) + 1);
+    slash = strrchr(copy, '/');
+    if (slash) {
+        *slash = '\\0';
+        if (strlen(slash + 1) + 1 > basename_capacity) return -1;
+        memcpy(basename, slash + 1, strlen(slash + 1) + 1);
+    } else {
+        if (strlen(copy) + 1 > basename_capacity) return -1;
+        memcpy(basename, copy, strlen(copy) + 1);
+    }
+    dirfd = open(ws->root, O_RDONLY | O_DIRECTORY);
+    if (dirfd < 0) return -1;
+    if (!slash) return dirfd;
+    cursor = copy;
+    while (*cursor) {
+        char* next = strchr(cursor, '/');
+        int child;
+        if (next) *next = '\\0';
+        child = openat(dirfd, cursor, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+        close(dirfd);
+        if (child < 0) return -1;
+        dirfd = child;
+        if (!next) break;
+        cursor = next + 1;
+    }
+    return dirfd;
+}
+
+int wb_workspace_create_text(
+    const WbWorkspace* ws, const char* relative_path,
+    const char* content, size_t content_length) {
+    char basename[WB_PATH_MAX];
+    int parent_fd, file_fd, ok = 0;
+    if (!ws || !content || content_length > 1024u * 1024u ||
+        (content_length && memchr(content, '\\0', content_length))) return 0;
+    parent_fd = wb_open_parent_fd(ws, relative_path, basename, sizeof(basename));
+    if (parent_fd < 0) return 0;
+    file_fd = openat(parent_fd, basename,
+                     O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    if (file_fd >= 0) {
+        if (wb_write_all(file_fd, content, content_length) &&
+            fsync(file_fd) == 0) ok = 1;
+        if (close(file_fd) != 0) ok = 0;
+        if (!ok) (void)unlinkat(parent_fd, basename, 0);
+        else (void)fsync(parent_fd);
+    }
+    close(parent_fd);
+    return ok;
+}
