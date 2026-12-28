@@ -22,7 +22,7 @@ The script verifies the pinned upstream revision, stages the Workbench overlay, 
 Expected output:
 
 ```
-vendor/garlic-llm/build/IV0000-PSAI00029_00-PS4LOCALAICHAT29.pkg
+vendor/garlic-llm/build/chat/IV0000-PSAI00029_00-PS4LOCALAICHAT29.pkg
 ```
 
 The package does not contain the 27B weights. They remain external and must be installed in the location expected by Garlic's model index. The script does not upload or install anything on the console.
