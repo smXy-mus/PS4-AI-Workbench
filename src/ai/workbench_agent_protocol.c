@@ -273,6 +273,22 @@ int wb_agent_format_tool_result(const char *tool_call_id, const char *result_jso
 
 
 
+
+int wb_agent_extract_tools(const char *catalog_json, char *out, size_t capacity) {
+    Json j; Value root, tools;
+    size_t n;
+    if (!catalog_json || !out || !capacity) return 0;
+    j.p = catalog_json; j.n = strlen(catalog_json); j.pos = 0;
+    if (!value(&j, &root, 0) || root.type != 'o') return 0;
+    ws(&j);
+    if (j.pos != j.n || !object_get(&j, root, "tools", &tools) || tools.type != 'a') return 0;
+    n = tools.end - tools.start;
+    if (n >= capacity) return 0;
+    memcpy(out, catalog_json + tools.start, n);
+    out[n] = 0;
+    return 1;
+}
+
 static int validate_json_type(const char *json, char expected) {
     Json j; Value v;
     if (!json) return 0;
