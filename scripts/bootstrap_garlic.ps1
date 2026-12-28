@@ -34,4 +34,5 @@ if ($Actual -ne $Pin) {
 Write-Host "Garlic source pinned at $Actual"
 Write-Host "Source location: $Dest"
 Write-Host "No model weights or PKG files were downloaded."
+& (Join-Path $Root "scripts/apply_garlic_workbench.ps1")
 Write-Host "Review docs/UPSTREAM_PORT.md before changing upstream files."
