@@ -1,46 +1,61 @@
 # Roadmap
 
-## Phase 0 — Repository and compatibility baseline
+## Phase 0 — Repository and runtime baseline
 - [x] Create project repository.
-- [x] Document product scope, architecture, UX, and safety model.
-- [ ] Confirm PS4 homebrew SDK and reproducible toolchain.
-- [ ] Confirm firmware 14.05 launch feasibility on target console.
+- [x] Document product scope, UX, and safety model.
+- [x] Select Garlic LLM 1.23 as the inference foundation.
+- [x] Select Ternary Bonsai 2.5 27B as the primary model target.
+- [x] Document the Garlic API tool-call contract and file workflow.
+- [ ] Pin and review the exact upstream Garlic source revision for the integration branch.
+- [ ] Confirm PS4 homebrew SDK/toolchain and reproducible build.
+- [ ] Confirm firmware 14.05 launch and 27B model-load feasibility.
 
-## Phase 1 — Portable core
-- [ ] Workspace path validation and directory listing.
-- [ ] Safe file read/write primitives.
-- [ ] Patch parser and unified diff preview.
-- [ ] Backup journal and rollback.
-- [ ] Host-side tests for path and patch logic.
+## Phase 1 — Workspace core
+- [ ] Workspace picker and path sandbox.
+- [ ] Directory listing and bounded text reads.
+- [ ] Text encoding and line-ending preservation.
+- [ ] File-format registry and binary detection.
+- [ ] Staged create/update/delete proposals.
+- [ ] Hashes, backups, operation journal, and rollback.
+- [ ] Host-side tests for path traversal, symlink escape, and file transactions.
 
-## Phase 2 — PS4 shell
-- [ ] Native homebrew entry point.
-- [ ] Display and rendering backend.
-- [ ] DualShock 4 input backend.
-- [ ] Keyboard and mouse backend.
-- [ ] Settings and input-mode switching.
+## Phase 2 — Garlic 27B integration
+- [x] Define restricted OpenAI-compatible tool catalog.
+- [ ] Integrate Garlic's upstream source without replacing its inference engine.
+- [ ] Implement tool-call parser and dispatcher.
+- [ ] Implement request/context budgeting using `/v1/models`.
+- [ ] Handle busy queue, errors, streaming, and cancellation.
+- [ ] Verify multi-step tool calling on the 27B.
+- [ ] Verify reduced-memory and full-memory behavior on target hardware.
 
 ## Phase 3 — Workbench UI
-- [ ] Explorer and tabs.
-- [ ] Editor, search, undo/redo.
-- [ ] Diff review and operation history.
-- [ ] Task output and diagnostics panels.
+- [ ] Workspace explorer and file picker.
+- [ ] File preview and editor tabs.
+- [ ] AI task composer and selected-file context.
+- [ ] Diff review with per-file accept/reject.
+- [ ] History and rollback screen.
+- [ ] Export folder and ZIP workflow.
+- [ ] DualShock 4 navigation and keyboard/mouse support.
 
-## Phase 4 — AI agent
-- [ ] Provider-neutral AI interface.
-- [ ] Mock provider and scripted test scenarios.
-- [ ] Local Garlic API adapter after on-device verification.
-- [ ] Structured multi-file edits and streamed status.
-- [ ] Context selection and token budgeting.
+## Phase 4 — Format adapters
+- [ ] Native text formats.
+- [ ] PDF text extraction.
+- [ ] DOCX/XLSX/PPTX extraction and safe output generation.
+- [ ] ZIP listing and traversal-safe extraction.
+- [ ] Image metadata and optional vision integration.
+- [ ] Audio/video metadata and optional transcription path.
 
 ## Phase 5 — Packaging and validation
-- [ ] Reproducible PKG build.
-- [ ] Install and launch test on PS4 Slim.
+- [ ] Reproducible integrated PKG build.
+- [ ] Install and launch test on PS4 Slim CUH-2208B.
+- [ ] Confirm 14.05 behavior; do not infer from nearby firmware versions.
+- [ ] 27B memory, context, and stability test.
 - [ ] Controller-only acceptance test.
 - [ ] Keyboard/mouse acceptance test.
-- [ ] Stress test large directory trees and source files.
-- [ ] Document known limitations and release artifacts.
+- [ ] Stress test large directories and files.
+- [ ] Verify backups, rollback, and export.
+- [ ] Publish source, notices, build steps, and known limitations.
 
 ## Release gate
 
-A release is not considered complete until the PKG has been built from the committed source, installed, launched, and tested on actual hardware. Firmware support must be listed only for versions actually verified.
+A release is not complete until the integrated PKG has been built from committed source, installed, launched, and tested on actual hardware. Firmware support and model capabilities must be listed only for versions and configurations actually verified.
