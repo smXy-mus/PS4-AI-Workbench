@@ -338,6 +338,7 @@ static void edit_current_file(WbKeyboardFn keyboard) {
 
 void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
     WbMouseState mouse;
+    int mouse_was_preview = in_preview;
     if (!active) return;
     ++mouse_frame;
     pressed |= wb_ps4_keyboard_poll();
@@ -358,7 +359,7 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
             if (selected < first_visible) first_visible = selected;
             if (selected >= first_visible + 6) first_visible = selected - 5;
         }
-        if (!in_preview && (mouse.pressed & 1u)) {
+        if (!mouse_was_preview && (mouse.pressed & 1u)) {
             int visible = (int)entry_count - first_visible;
             int row;
             if (visible > 6) visible = 6;
@@ -376,7 +377,7 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
                 }
             }
         }
-        if (in_preview && (mouse.pressed & 1u)) {
+        if (mouse_was_preview && (mouse.pressed & 1u)) {
             if (last_mouse_click_row == -2 && mouse_frame - last_mouse_click_frame <= 25)
                 edit_current_file(keyboard);
             else {
@@ -384,8 +385,8 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
                 last_mouse_click_frame = mouse_frame;
             }
         }
-        if (in_preview && (mouse.pressed & 2u)) { in_preview = 0; preview_editable = 0; }
-        if (!in_preview && (mouse.pressed & 2u)) go_parent();
+        if (mouse_was_preview && (mouse.pressed & 2u)) { in_preview = 0; preview_editable = 0; }
+        if (!mouse_was_preview && (mouse.pressed & 2u)) go_parent();
     }
     if (in_preview) {
         if (pressed & (0x00000002u | WB_INPUT_CIRCLE)) { in_preview = 0; preview_editable = 0; } /* Circle / Escape */
