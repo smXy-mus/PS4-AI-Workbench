@@ -156,7 +156,7 @@ static int parse_args(const char *json, Field *fields, size_t *count) {
             { char b[24]; memcpy(b, p.p + start, p.i - start); b[p.i - start] = 0; v = strtol(b, &end, 10); if (*end) return 0; }
             f->type = 2; f->number = v;
         } else return 0;
-        ++used; ws(&p);
+        ++used; *count = used; ws(&p);
         if (p.i < p.n && p.p[p.i] == ',') { ++p.i; ws(&p); continue; }
         if (p.i < p.n && p.p[p.i] == '}') { ++p.i; ws(&p); *count = used; return p.i == p.n; }
         return 0;
