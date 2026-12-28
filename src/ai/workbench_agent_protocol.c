@@ -197,16 +197,16 @@ int wb_agent_parse_completion(const char *json, size_t length, WbAgentReply *rep
     Json j; Value root, choices, choice, message, content, calls, call, fn, id, name, args;
     if (!json || !reply || !length || length > WB_AGENT_RESPONSE_MAX) return 0;
     memset(reply, 0, sizeof(*reply));
+    memset(&content, 0, sizeof(content));
     j.p = json; j.n = length; j.pos = 0;
     if (!value(&j, &root, 0) || root.type != 'o') return 0;
     ws(&j); if (j.pos != j.n || !object_get(&j, root, "choices", &choices) ||
         !array_first(&j, choices, &choice) || choice.type != 'o' ||
         !object_get(&j, choice, "message", &message) || message.type != 'o') return 0;
-    if (object_get(&j, message, "content", &content) && content.type == 's') {
+    if (!object_get(&j, message, "content", &content)) return 0;
+    if (content.type == 's') {
         if (!copy_string(&j, content, reply->content, sizeof(reply->content), 1)) return 0;
-    } else if (content.type != 'p' || memcmp(json + content.start, "null", content.end - content.start)) {
-        if (content.end != 0) return 0;
-    }
+    } else if (content.type != 'p' || content.end - content.start != 4 || memcmp(json + content.start, "null", 4)) return 0;
     if (!object_get(&j, message, "tool_calls", &calls)) return 1;
     if (calls.type != 'a' || !array_first(&j, calls, &call) || call.type != 'o') return 0;
     if (!object_get(&j, call, "id", &id) || !copy_string(&j, id, reply->calls[0].id, sizeof(reply->calls[0].id), 1) ||
