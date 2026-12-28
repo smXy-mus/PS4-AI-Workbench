@@ -50,7 +50,7 @@ The current Workbench overlay has a deliberately smaller manual-edit path than t
 - Binary files and files outside the bounded text reader are not editable through this screen.
 - This is source- and host-CI-validated behavior, not yet a verified PS4 runtime result.
 
-The AI tool dispatcher is not connected to this write path. Model-generated changes must remain proposals until the separate diff-review and explicit-approval flow is implemented.
+The AI tool dispatcher is not connected to this write path. A first host-tested proposal-store module now stages create/update operations in a bounded in-memory queue. For updates it captures the original text and its fingerprint; for creates it validates that the destination is new. Both retain proposed text, reason, and a proposed-content fingerprint. Staging never writes the destination. Proposals can be inspected or discarded. The queue is intentionally volatile: persistence, a diff renderer, stale-source revalidation at apply time, and explicit Apply/Reject UI are still required before proposals can be committed to files.
 
 ## Initial limits
 
