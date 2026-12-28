@@ -50,7 +50,7 @@ The current Workbench overlay has a deliberately smaller manual-edit path than t
 - Binary files and files outside the bounded text reader are not editable through this screen.
 - This is source- and host-CI-validated behavior, not yet a verified PS4 runtime result.
 
-The AI tool dispatcher is not connected to this write path. A first host-tested proposal-store module now stages create/update operations in a bounded in-memory queue. For updates it captures the original text and its fingerprint; for creates it validates that the destination is new. Both retain proposed text, reason, and a proposed-content fingerprint. Staging never writes the destination. Proposals can be inspected or discarded. The queue is intentionally volatile: persistence, a diff renderer, stale-source revalidation at apply time, and explicit Apply/Reject UI are still required before proposals can be committed to files.
+The AI tool dispatcher is not connected to this write path. A first host-tested proposal-store module now stages create/update operations in a bounded in-memory queue. For updates it captures the original text and its fingerprint; for creates it validates that the destination is new. Both retain proposed text, reason, and a proposed-content fingerprint. Staging never writes the destination. Proposals can be inspected or discarded. The queue is intentionally volatile. A bounded diff renderer and explicit host-side apply APIs now exist for updates and creates; the PS4 Apply/Reject UI and persistent operation journal remain unimplemented.
 
 
 ### Proposal diff renderer
@@ -62,7 +62,7 @@ The proposal review foundation now includes a display-only unified-style line di
 - It rejects embedded NUL bytes, excessive line counts, and insufficient output capacity.
 - The output is for review only; it is not parsed or applied as a patch.
 
-The proposal store now exposes `wb_proposals_render_diff()` so the review layer can render the captured before/after text by proposal ID without re-reading mutable source files. Diff labels reject CR/LF injection. The renderer and proposal-to-diff adapter are host-tested. They are not yet connected to the PS4 overlay. The next integration step is a proposal list/detail screen that renders this output and keeps Apply/Reject actions disabled until apply-time path and source-hash checks are implemented.
+The proposal store exposes `wb_proposals_render_diff()` and host-side `wb_proposals_apply_update()` / `wb_proposals_apply_create()` APIs. Update apply revalidates the captured original bytes through the workspace replacement routine and writes a backup before atomic replacement. Create apply uses descriptor-relative `openat()` traversal with `O_NOFOLLOW` for parent components and `O_CREAT|O_EXCL|O_NOFOLLOW` for the destination, so it refuses existing files and does not follow symlinks. Both apply APIs are callable only by the application layer; no model tool is connected to them. Host tests cover stale update rejection, successful update + backup, successful create, and create collision. These APIs are not yet wired to a PS4 review/confirmation screen, and PS4 SDK/runtime support for the descriptor flags still needs a target build check.
 
 ## Initial limits
 
