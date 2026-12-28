@@ -74,6 +74,11 @@ WbProposalResult wb_proposals_apply_update(
     const WbProposalStore* store, const WbWorkspace* workspace,
     uint32_t proposal_id, char* backup_relative, size_t backup_capacity);
 
+/* Apply one explicitly approved create proposal. Existing destinations are never replaced. */
+WbProposalResult wb_proposals_apply_create(
+    const WbProposalStore* store, const WbWorkspace* workspace,
+    uint32_t proposal_id);
+
 /* Stable non-cryptographic fingerprints for stale-proposal detection and UI display. */
 uint64_t wb_proposals_hash64(const char* bytes, size_t length);
 
