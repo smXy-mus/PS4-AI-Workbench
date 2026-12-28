@@ -6,12 +6,6 @@
 
 #ifndef WB_PATH_MAX
 #define WB_PATH_MAX 1024
-/* Create a new text file using descriptor-relative, no-follow path traversal.
- * Existing destinations are never replaced. */
-int wb_workspace_create_text(
-    const WbWorkspace* workspace, const char* relative_path,
-    const char* content, size_t content_length);
-
 #endif
 
 typedef struct {
@@ -72,5 +66,11 @@ int wb_workspace_replace_text(
 int wb_workspace_contains_existing(
     const WbWorkspace* workspace,
     const char* relative_path);
+
+/* Create a new text file using descriptor-relative, no-follow path traversal.
+ * Existing destinations are never replaced. */
+int wb_workspace_create_text(
+    const WbWorkspace* workspace, const char* relative_path,
+    const char* content, size_t content_length);
 
 #endif
