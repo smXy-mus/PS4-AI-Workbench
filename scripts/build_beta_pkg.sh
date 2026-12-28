@@ -6,7 +6,7 @@ UPSTREAM="$ROOT/vendor/garlic-llm"
 PINNED_GARLIC="6b7dee70698a2dd21d0e9509316a23bff6e1557c"
 TOOLCHAIN="${GARLIC_TOOLCHAIN:-$UPSTREAM/toolchain}"
 CONTENT_ID="IV0000-PSAI00029_00-PS4LOCALAICHAT29"
-PKG="$UPSTREAM/build/$CONTENT_ID.pkg"
+PKG="$UPSTREAM/build/chat/$CONTENT_ID.pkg"
 
 if [[ ! -d "$UPSTREAM/.git" ]]; then
   bash "$ROOT/scripts/bootstrap_garlic.sh"
