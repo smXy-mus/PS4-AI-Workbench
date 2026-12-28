@@ -13,6 +13,7 @@ add_library(workbench_core
     src/workspace/workspace.cpp
     src/workspace/workspace_c.c
     src/workspace/proposals.c
+    src/workspace/diff.c
 )
 target_include_directories(workbench_core PUBLIC src)
 
@@ -29,6 +30,10 @@ if(BUILD_TESTING)
     add_executable(proposal_tests tests/proposal_tests.c)
     target_link_libraries(proposal_tests PRIVATE workbench_core)
     add_test(NAME proposal_tests COMMAND proposal_tests)
+
+    add_executable(diff_tests tests/diff_tests.c)
+    target_link_libraries(diff_tests PRIVATE workbench_core)
+    add_test(NAME diff_tests COMMAND diff_tests)
 
     add_executable(ui_mouse_hit_test tests/ui_mouse_hit_test.c)
     add_test(NAME ui_mouse_hit_test COMMAND ui_mouse_hit_test)
