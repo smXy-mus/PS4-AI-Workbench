@@ -25,6 +25,7 @@ int main(void) {
     WbProposalStore store;
     const WbProposal* proposal;
     uint32_t create_id = 0, update_id = 0;
+    size_t length = 0;
     FILE* file;
 
     assert(mkdtemp(root));
