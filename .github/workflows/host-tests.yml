@@ -17,7 +17,9 @@ jobs:
           ref: 6b7dee70698a2dd21d0e9509316a23bff6e1557c
           path: vendor/garlic-llm
       - name: Validate build scripts
-        run: bash -n scripts/apply_garlic_workbench.sh scripts/build_beta_pkg.sh
+        run: |
+          bash -n scripts/apply_garlic_workbench.sh scripts/build_beta_pkg.sh
+          python3 -m py_compile scripts/patch_garlic_main.py
       - name: Apply Workbench overlay (idempotent)
         run: |
           bash scripts/apply_garlic_workbench.sh
@@ -25,6 +27,9 @@ jobs:
           grep -q 'wb_app_handle(wb_buttons, keyboard)' vendor/garlic-llm/chat/main.c
           grep -q '#include "workbench_app.h"' vendor/garlic-llm/chat/main.c
           grep -q 'ui_backdrop_draw();' vendor/garlic-llm/chat/main.c
+          grep -q 'api_busy = 1;' vendor/garlic-llm/chat/main.c
+          grep -q 'api_step_n = produced, api_step_t = t;' vendor/garlic-llm/chat/main.c
+          grep -q 'Workbench API inference' vendor/garlic-llm/chat/main.c || grep -q 'API inference preserves Workbench rendering' scripts/patch_garlic_main.py
           ! grep -q 'workbench_.*\.c' vendor/garlic-llm/chat/main.c
           grep -q 'workbench_ui_mouse.inc' vendor/garlic-llm/chat/ui.c
           test -f vendor/garlic-llm/chat/workbench_agent_session.c
