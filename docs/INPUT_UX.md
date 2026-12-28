@@ -12,7 +12,7 @@ The requirements below describe the target UX. They are not a claim that every i
 - The existing editor invokes Garlic's keyboard flow for text editing.
 - The pinned Garlic source exposes the system IME dialog through OPTIONS; its source comments mention USB-keyboard text entry there.
 - A PS4 keyboard adapter polls the OpenOrbis keyboard API while Workbench is open. Arrow keys navigate, Enter opens, Escape backs out, and Ctrl+Z/Ctrl+Y invoke preview undo/redo. Garlic's IME remains the text-entry path.
-- A native mouse adapter now resolves `libSceMouse` at runtime so a missing mouse module does not block controller startup. It reads relative motion, three button states, and wheel samples.
+- A native mouse adapter now resolves `libSceMouse` at runtime so a missing mouse module does not block controller startup. It reads relative motion, three button states, and wheel samples. OpenOrbis currently exposes placeholder mouse prototypes, so the adapter uses a reverse-engineered ABI layout cross-checked against the public OrbisDesk implementation; this is not yet verified on the target console.
 - The explorer has a pointer, wheel navigation, single-click row selection, double-click file/folder activation, and right-click back. Double-clicking in a text preview opens Garlic's text-entry flow. Hit-testing uses the same row geometry and font metrics as Garlic's settings renderer.
 - Mouse text selection, drag-resizing, tab management, keyboard search/quick-open, and automatic input-mode switching are still not implemented. These adapters are source-integrated and host-compiled, but still require a real PS4 build and USB-device test.
 
