@@ -59,7 +59,7 @@ The next integration layer should be a dedicated Workbench agent worker:
 1. The Workbench prompt/editor owns the user task and selected workspace.
 2. A worker thread sends a non-streaming `/v1/chat/completions` request with `parallel_tool_calls: false`. It must never block the main UI thread.
 3. The existing Garlic main loop services the request through its normal API queue and keeps the already-loaded model as the sole inference owner.
-4. The worker parses the response. For each returned call, it validates the call ID/name/JSON arguments and invokes `wb_tools_dispatch()`.
+4. The worker parses the response and validates call IDs. It posts each call to a bounded main-thread command queue; the UI/model-owning thread validates the function name and JSON arguments, invokes `wb_tools_dispatch()`, and returns the bounded result to the worker. The worker must never mutate the proposal store directly while the UI can inspect or apply it.
 5. It appends the assistant `tool_calls` message and matching `role: "tool"` result messages, then submits the next turn. Stop after a small fixed number of tool rounds (initially 8), on cancellation, or on an API error.
 6. Once the model returns a final answer, the worker posts the result and pending proposal IDs back to the Workbench UI. Apply/Discard stays on the UI thread and is never an AI tool.
 
@@ -70,4 +70,4 @@ Security and rendering requirements:
 - `api_job()` currently uses Garlic's chat renderer while it generates. Before exposing it through Workbench, make its progress/end callbacks render the Workbench screen when that mode is active; do not let the chat renderer replace the explorer or diff review.
 - Keep the API response non-streaming for the first implementation. Streaming and partial-call cancellation can follow after the request/response state machine is tested.
 - Preserve the API's 1 MiB request limit, cap conversation history and tool rounds, and reserve completion tokens from the model's reported context length.
-- A worker cancellation must close its socket and leave already-staged proposals available for explicit review; it must never auto-apply or auto-discard them.
+- The proposal store and workspace are main-thread-owned until a tested lock/ownership model exists. A worker cancellation must close its socket and leave already-staged proposals available for explicit review; it must never auto-apply or auto-discard them.
