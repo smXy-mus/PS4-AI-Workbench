@@ -73,7 +73,7 @@ static int wb_diff_append_label(
     size_t p = strlen(prefix), n;
     if (!label) label = "file";
     n = strlen(label);
-    if (strchr(label, '\\n') || strchr(label, '\\r')) return 0;
+    if (strchr(label, '\n') || strchr(label, '\r')) return 0;
     return wb_diff_append(output, capacity, used, prefix, p) &&
            wb_diff_append(output, capacity, used, label, n) &&
            wb_diff_append(output, capacity, used, "\n", 1);
