@@ -272,6 +272,100 @@ int wb_agent_format_tool_result(const char *tool_call_id, const char *result_jso
 }
 
 
+
+static int validate_json_type(const char *json, char expected) {
+    Json j; Value v;
+    if (!json) return 0;
+    j.p = json; j.n = strlen(json); j.pos = 0;
+    if (!j.n || j.n > WB_AGENT_RESPONSE_MAX || !value(&j, &v, 0)) return 0;
+    ws(&j);
+    return j.pos == j.n && v.type == expected;
+}
+
+int wb_agent_format_initial_messages(const char *system_prompt, const char *user_task,
+                                      char *out, size_t capacity) {
+    size_t n = 0;
+    if (!system_prompt || !user_task || !out || !capacity) return 0;
+    out[0] = 0;
+    return append_char(out, capacity, &n, '[') &&
+           append_char(out, capacity, &n, '{') &&
+           append_json_string(out, capacity, &n, "role") && append_char(out, capacity, &n, ':') &&
+           append_json_string(out, capacity, &n, "system") && append_char(out, capacity, &n, ',') &&
+           append_json_string(out, capacity, &n, "content") && append_char(out, capacity, &n, ':') &&
+           append_json_string(out, capacity, &n, system_prompt) && append_char(out, capacity, &n, '}') &&
+           append_char(out, capacity, &n, ',') && append_char(out, capacity, &n, '{') &&
+           append_json_string(out, capacity, &n, "role") && append_char(out, capacity, &n, ':') &&
+           append_json_string(out, capacity, &n, "user") && append_char(out, capacity, &n, ',') &&
+           append_json_string(out, capacity, &n, "content") && append_char(out, capacity, &n, ':') &&
+           append_json_string(out, capacity, &n, user_task) && append_char(out, capacity, &n, '}') &&
+           append_char(out, capacity, &n, ']');
+}
+
+int wb_agent_append_message(const char *messages_json, const char *message_json,
+                            char *out, size_t capacity) {
+    size_t n;
+    Json j; Value array, message;
+    if (!messages_json || !message_json || !out || !capacity ||
+        !validate_json_type(messages_json, 'a') || !validate_json_type(message_json, 'o')) return 0;
+    n = strlen(messages_json);
+    while (n && (messages_json[n - 1] == ' ' || messages_json[n - 1] == '\n' ||
+                 messages_json[n - 1] == '\r' || messages_json[n - 1] == '\t')) --n;
+    if (n < 2 || messages_json[n - 1] != ']') return 0;
+    if (n + strlen(message_json) + 2 >= capacity) return 0;
+    memcpy(out, messages_json, n - 1);
+    out[n - 1] = 0;
+    j.p = messages_json; j.n = n; j.pos = 0;
+    if (!value(&j, &array, 0) || array.type != 'a') return 0;
+    j.p = message_json; j.n = strlen(message_json); j.pos = 0;
+    if (!value(&j, &message, 0) || message.type != 'o') return 0;
+    if (array.end - array.start > 2) out[n - 1] = ',';
+    else out[n - 1] = 0;
+    strcat(out, message_json);
+    strcat(out, "]");
+    return 1;
+}
+
+int wb_agent_build_request(const char *model, const char *messages_json,
+                           const char *tools_json, int max_tokens,
+                           char *out, size_t capacity) {
+    size_t n = 0;
+    if (!model || !model[0] || !messages_json || !tools_json || !out || !capacity ||
+        max_tokens < 1 || max_tokens > 8192 ||
+        !validate_json_type(messages_json, 'a') || !validate_json_type(tools_json, 'a')) return 0;
+    out[0] = 0;
+    if (!append_char(out, capacity, &n, '{') ||
+        !append_json_string(out, capacity, &n, "model") || !append_char(out, capacity, &n, ':') ||
+        !append_json_string(out, capacity, &n, model) || !append_char(out, capacity, &n, ',') ||
+        !append_json_string(out, capacity, &n, "messages") || !append_char(out, capacity, &n, ':')) return 0;
+    if (strlen(messages_json) >= capacity - n) return 0;
+    memcpy(out + n, messages_json, strlen(messages_json)); n += strlen(messages_json); out[n] = 0;
+    if (!append_char(out, capacity, &n, ',') ||
+        !append_json_string(out, capacity, &n, "tools") || !append_char(out, capacity, &n, ':')) return 0;
+    if (strlen(tools_json) >= capacity - n) return 0;
+    memcpy(out + n, tools_json, strlen(tools_json)); n += strlen(tools_json); out[n] = 0;
+    if (!append_char(out, capacity, &n, ',') ||
+        !append_json_string(out, capacity, &n, "tool_choice") || !append_char(out, capacity, &n, ':') ||
+        !append_json_string(out, capacity, &n, "auto") ||
+        !append_char(out, capacity, &n, ',') ||
+        !append_json_string(out, capacity, &n, "parallel_tool_calls") || !append_char(out, capacity, &n, ':') ||
+        !append_char(out, capacity, &n, 'f') || !append_char(out, capacity, &n, 'a') ||
+        !append_char(out, capacity, &n, 'l') || !append_char(out, capacity, &n, 's') ||
+        !append_char(out, capacity, &n, 'e') ||
+        !append_char(out, capacity, &n, ',') ||
+        !append_json_string(out, capacity, &n, "stream") || !append_char(out, capacity, &n, ':') ||
+        !append_char(out, capacity, &n, 'f') || !append_char(out, capacity, &n, 'a') ||
+        !append_char(out, capacity, &n, 'l') || !append_char(out, capacity, &n, 's') ||
+        !append_char(out, capacity, &n, 'e') ||
+        !append_char(out, capacity, &n, ',') ||
+        !append_json_string(out, capacity, &n, "max_tokens") || !append_char(out, capacity, &n, ':')) return 0;
+    {
+        char number[16]; int k = snprintf(number, sizeof(number), "%d", max_tokens);
+        if (k <= 0 || (size_t)k >= sizeof(number) || (size_t)k >= capacity - n) return 0;
+        memcpy(out + n, number, (size_t)k); n += (size_t)k; out[n] = 0;
+    }
+    return append_char(out, capacity, &n, '}');
+}
+
 int wb_agent_execute_reply(const WbWorkspace *workspace, WbProposalStore *proposals,
                            const WbAgentReply *reply,
                            char *assistant_message, size_t assistant_capacity,
