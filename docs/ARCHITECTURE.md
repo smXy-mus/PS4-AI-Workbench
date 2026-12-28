@@ -1,55 +1,93 @@
 # Architecture
 
+## Product decision
+
+PS4 AI Workbench is being developed as a **Garlic-based integrated application**. Garlic LLM supplies the PS4-native GPU inference engine and the Ternary Bonsai 2.5 27B model. Workbench supplies file management, file-format adapters, AI tool execution, review, history, and export.
+
+Do not create a second independent inference engine. Do not assume a separate PS4 application can keep Garlic running in the background while the Workbench app is foregrounded.
+
+The standalone API adapter remains useful for host-side development and protocol tests, but it is not the final on-console architecture by itself.
+
 ## High-level design
 
-PS4 AI Workbench is split into portable core logic and a thin PS4 platform layer. This avoids tying file operations, patch validation, and input mapping to a specific homebrew SDK.
-
 ```
-┌────────────────────────────────────────────────────────┐
-│                         UI                              │
-│ Explorer │ Editor │ Diff │ History │ Tasks │ AI Console │
-├────────────────────────────────────────────────────────┤
-│ Input abstraction: DualShock 4 / Keyboard / Mouse       │
-├────────────────────────────────────────────────────────┤
-│ Application services                                    │
-│ Workspace │ Patch review │ Backup/history │ Task runner │
-├────────────────────────────────────────────────────────┤
-│ AI adapter (optional)                                   │
-│ Provider-neutral request/response + streaming           │
-├────────────────────────────────────────────────────────┤
-│ Platform layer                                          │
-│ PS4 filesystem │ controller │ display │ networking      │
-└────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────┐
+│                    Integrated PS4 application              │
+├────────────────────────────────────────────────────────────┤
+│ Workbench UI                                                │
+│ Explorer │ File preview │ Editor │ AI task │ Diff │ History│
+├────────────────────────────────────────────────────────────┤
+│ Input abstraction: DualShock 4 / Keyboard / Mouse           │
+├────────────────────────────────────────────────────────────┤
+│ Workbench services                                          │
+│ Workspace │ Format adapters │ Proposal store │ Export       │
+│ Patch review │ Backup journal │ Allowlisted validation      │
+├────────────────────────────────────────────────────────────┤
+│ Garlic AI runtime                                           │
+│ Ternary Bonsai 2.5 27B │ Tokenizer │ PS4 GCN kernels         │
+│ Garlic API/tool-call protocol                               │
+├────────────────────────────────────────────────────────────┤
+│ PS4 platform layer                                          │
+│ Filesystem │ display │ controller │ keyboard/mouse │ network│
+└────────────────────────────────────────────────────────────┘
 ```
 
-## Proposed modules
+## Module boundaries
 
 - **app** — startup, shutdown, screen routing, settings.
-- **ui** — layout, widgets, explorer, editor, diff, task and AI panels.
+- **ui** — explorer, preview, editor, diff, history, task and AI panels.
 - **input** — normalized actions independent of physical device.
-- **workspace** — path validation, file reads/writes, directory listing.
+- **workspace** — path validation, bounded reads, directory listing, staged writes.
+- **formats** — text detection, document extraction, archive inspection, media metadata.
 - **editor** — text buffer, undo/redo, tabs, search, encoding/newline handling.
-- **history** — snapshots and reversible operations.
-- **ai** — provider-neutral interface; no dependency on a specific model.
-- **tasks** — allowlisted task definitions and output capture.
+- **history** — snapshots, hashes, reversible operations.
+- **ai/tools** — tool catalog and application-side tool dispatcher.
+- **ai/garlic** — adapter to Garlic's 27B runtime/API contract.
+- **tasks** — allowlisted validators and output capture.
 - **platform/ps4** — SDK-specific filesystem, input, graphics, and network integration.
+
+## AI tool loop
+
+1. Build a task bundle from the user's prompt and selected workspace context.
+2. Send the prompt and declared tools to the Garlic 27B chat completion interface.
+3. Parse returned tool calls and validate each name and argument.
+4. Execute only read-only workspace tools automatically (bounded listing, reads, search).
+5. Store create/update/delete requests as staged proposals.
+6. Return tool results to the model using the matching tool-call IDs.
+7. Continue until the model returns a final answer or a bounded iteration limit is reached.
+8. Show proposed changes and diffs to the user.
+9. Apply only after explicit approval; create backups and journal records first.
+
+The model never receives direct filesystem handles or unrestricted command execution.
 
 ## File change transaction
 
-1. Read the target file from the selected workspace.
-2. Produce a proposed patch in memory.
-3. Validate that the target remains inside the workspace.
-4. Show a unified diff to the user.
-5. On approval, write a backup and apply the patch atomically where supported.
-6. Verify the resulting file and append an operation record.
-7. Offer rollback from the history screen.
+1. Resolve the target path against the selected workspace root.
+2. Reject absolute paths, traversal, symlink escapes, and unsupported file types.
+3. Read and hash the original file.
+4. Store the model's proposed content in a staging area.
+5. Show a diff and impact summary.
+6. On approval, create a recoverable backup.
+7. Apply using a temporary file and atomic rename where supported.
+8. Verify the resulting hash and format.
+9. Append an operation record and expose rollback.
 
-## AI integration
+## File formats
 
-The AI subsystem must not own filesystem access. It may propose structured edits (path + patch/content), while the workspace service validates and applies them only after review. The first implementation should use a mock provider so UI and patch workflows can be tested without a model.
+Use a registry of format adapters. Text formats are the first implementation target. PDF, Office documents, archives, images, audio, and video require dedicated parsers or extraction paths; do not pass raw binary data to the text model.
 
-A future Garlic LLM adapter may use its local API if the API contract, authentication behavior, request limits, and firmware operation are verified on-device. Do not hard-code assumptions from older Garlic versions.
+See [Universal file workflow](FILE_WORKFLOW.md).
+
+## Garlic 27B runtime contract
+
+Garlic 1.23 exposes an OpenAI-compatible API and supports tool calls. At startup, inspect `/health` and `/v1/models`; use the actual loaded model identifier and reported context length. Handle its one-request-at-a-time queue, busy responses, optional Bearer API key, and context overflow.
+
+The 27B model is Ternary Bonsai 2.5. Its weights are stored in Garlic's own converted format. Keep the upstream inference engine and kernels intact unless a concrete integration requirement demands a change.
+
+See [Garlic 27B integration](GARLIC_27B_INTEGRATION.md).
 
 ## Build strategy
 
-The exact PS4 SDK/toolchain is not yet locked. First establish the portable core and host-side tests; then add the PS4 application entry point and rendering/input backends once the installed homebrew SDK is confirmed. Do not check in placeholder binaries or claim an installable PKG until a reproducible build succeeds.
+The upstream Garlic source and build process are the baseline for the integrated app. Preserve upstream GPL-3.0 notices and document local modifications. First add portable Workbench modules and host-side tests; then integrate the PS4 UI and platform code using the upstream OpenOrbis toolchain.
+
+Do not claim a working PKG until a reproducible build succeeds and the result launches on the target hardware. Firmware 14.05 remains unverified until tested.
