@@ -45,6 +45,9 @@ int main(void) {
     assert(proposal->proposed_length == 6);
     assert(!strcmp(proposal->proposed_content, "hello\n"));
     assert(proposal->proposed_hash == wb_proposals_hash64("hello\n", 6));
+    assert(wb_proposals_render_diff(&store, create_id, readback, sizeof(readback), &length));
+    assert(strstr(readback, "--- /dev/null\n"));
+    assert(strstr(readback, "+hello\n"));
 
     assert(wb_proposals_stage_update(&store, &workspace, "config.json",
         "{\"enabled\":true}\n", 17, "Enable feature", &update_id) == WB_PROPOSAL_OK);
@@ -54,6 +57,9 @@ int main(void) {
     assert(!strcmp(proposal->original_content, "{\"enabled\":false}\n"));
     assert(!strcmp(proposal->proposed_content, "{\"enabled\":true}\n"));
     assert(proposal->original_hash == wb_proposals_hash64("{\"enabled\":false}\n", 18));
+    assert(wb_proposals_render_diff(&store, update_id, readback, sizeof(readback), &length));
+    assert(strstr(readback, "-{\"enabled\":false}\n"));
+    assert(strstr(readback, "+{\"enabled\":true}\n"));
 
     file = fopen(existing, "rb");
     assert(file);
