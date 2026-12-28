@@ -1,4 +1,5 @@
 #include "workbench_agent_protocol.h"
+#include "workbench_tools.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -268,4 +269,24 @@ int wb_agent_format_tool_result(const char *tool_call_id, const char *result_jso
            append_char(out, capacity, &n, ',') && append_json_string(out, capacity, &n, "content") &&
            append_char(out, capacity, &n, ':') && append_json_string(out, capacity, &n, result_json) &&
            append_char(out, capacity, &n, '}');
+}
+
+
+int wb_agent_execute_reply(const WbWorkspace *workspace, WbProposalStore *proposals,
+                           const WbAgentReply *reply,
+                           char *assistant_message, size_t assistant_capacity,
+                           char *tool_message, size_t tool_capacity) {
+    char result[WB_AGENT_TOOL_RESULT_MAX];
+    if (!workspace || !proposals || !reply || !reply->has_tool_calls ||
+        reply->call_count != 1 || !assistant_message || !tool_message) return 0;
+    if (!wb_agent_format_assistant_calls(reply, assistant_message, assistant_capacity)) return 0;
+    if (!wb_tools_dispatch(workspace, proposals, reply->calls[0].name,
+                           reply->calls[0].arguments, result, sizeof(result))) {
+        strcpy(result, "{\"ok\":false,\"error\":\"Tool result exceeded its output limit.\"}");
+    }
+    if (!wb_agent_format_tool_result(reply->calls[0].id, result, tool_message, tool_capacity)) {
+        assistant_message[0] = 0;
+        return 0;
+    }
+    return 1;
 }
