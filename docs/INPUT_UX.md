@@ -11,9 +11,10 @@ The requirements below describe the target UX. They are not a claim that every i
 - DualShock 4 navigation is wired into the Workbench overlay.
 - The existing editor invokes Garlic's keyboard flow for text editing.
 - The pinned Garlic source exposes the system IME dialog through OPTIONS; its source comments mention USB-keyboard text entry there.
-- A PS4 keyboard adapter now polls the documented OpenOrbis keyboard API while the Workbench is open. Arrow keys navigate, Enter opens, Escape backs out, and Ctrl+Z/Ctrl+Y invoke preview undo/redo.
-- The existing Garlic IME remains the text-entry path; full editor key handling, search, quick-open, and tab shortcuts are not implemented.
-- Mouse motion/buttons, pointer hit-testing, wheel, drag, and automatic input-mode switching remain unimplemented. Keyboard support is source-integrated but still needs a real PS4 build and device test.
+- A PS4 keyboard adapter polls the OpenOrbis keyboard API while Workbench is open. Arrow keys navigate, Enter opens, Escape backs out, and Ctrl+Z/Ctrl+Y invoke preview undo/redo. Garlic's IME remains the text-entry path.
+- A native mouse adapter now resolves `libSceMouse` at runtime so a missing mouse module does not block controller startup. It reads relative motion, three button states, and wheel samples.
+- The explorer has a pointer, wheel navigation, single-click row selection, double-click file/folder activation, and right-click back. Hit-testing uses the same row geometry and font metrics as Garlic's settings renderer.
+- Mouse text selection, drag-resizing, tab management, keyboard search/quick-open, and automatic input-mode switching are still not implemented. These adapters are source-integrated and host-compiled, but still require a real PS4 build and USB-device test.
 
 ## Input architecture
 
