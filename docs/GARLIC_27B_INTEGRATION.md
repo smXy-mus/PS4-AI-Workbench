@@ -9,6 +9,7 @@ The preferred product direction is a **Garlic-based integrated application**: ke
 ## Upstream facts to preserve
 
 - Upstream project: https://github.com/leonardo-alegria/garlic-llm
+- Initial integration baseline: [Garlic 1.23 commit `6b7dee70698a2dd21d0e9509316a23bff6e1557c`](https://github.com/leonardo-alegria/garlic-llm/commit/6b7dee70698a2dd21d0e9509316a23bff6e1557c). Re-check upstream before rebasing; do not silently track a moving branch.
 - Upstream application code: GPL-3.0.
 - Target model: Ternary Bonsai 2.5 27B, model weights retain their own Apache-2.0 licence.
 - The 27B package is approximately 6.8 GB and contains the application plus the model in Garlic's own converted format.
