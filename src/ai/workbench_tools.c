@@ -214,9 +214,23 @@ typedef struct {
     int recursive;
 } ListContext;
 
+static int is_internal_path(const char *path) {
+    const char *p = path;
+    while (*p) {
+        const char *start = p;
+        size_t n;
+        while (*p && *p != '/') ++p;
+        n = (size_t)(p - start);
+        if (n == 11 && !memcmp(start, ".wb-backups", 11)) return 1;
+        if (*p == '/') ++p;
+    }
+    return 0;
+}
+
 static int list_cb(const WbEntry *entry, void *opaque) {
     ListContext *ctx = (ListContext *)opaque;
     if (ctx->count >= ctx->limit) return 0;
+    if (is_internal_path(entry->path)) return 1;
     if (!ctx->first) writer_str(ctx->writer, ",");
     ctx->first = 0;
     writer_str(ctx->writer, "{\"path\":");
@@ -265,6 +279,7 @@ static int contains_bytes(const char *haystack, size_t haystack_n, const char *n
 static int search_cb(const WbEntry *entry, void *opaque) {
     SearchContext *ctx = (SearchContext *)opaque;
     if (ctx->count >= ctx->limit) return 0;
+    if (is_internal_path(entry->path)) return 1;
     if (entry->is_directory) {
         if (ctx->depth < WB_TOOL_SEARCH_DEPTH) {
             SearchContext child = *ctx;
@@ -322,7 +337,7 @@ int wb_tools_dispatch(const WbWorkspace *workspace, WbProposalStore *proposals,
             {
                 size_t before = w.n;
                 int listed = wb_workspace_list(workspace, directory, (size_t)max, list_cb, &ctx);
-                if (listed < 0) { w.n = before - 1; output[w.n] = 0; result_error(&w, "Directory is missing or outside the workspace."); }
+                if (listed < 0) { w.n = 0; output[0] = 0; result_error(&w, "Directory is missing or outside the workspace."); }
                 else writer_str(&w, "]");
             }
         }
