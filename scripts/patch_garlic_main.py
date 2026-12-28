@@ -100,6 +100,8 @@ required_main = (
     "if (wb_app_active()) {",
     "ui_backdrop_draw();",
     "wb_app_draw();",
+    api_begin_replacement,
+    api_step_replacement,
 )
 missing = [marker for marker in required_main if marker not in text]
 if missing:
