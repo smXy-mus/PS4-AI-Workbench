@@ -147,31 +147,6 @@
           "additionalProperties": false
         }
       }
-    },
-    {
-      "type": "function",
-      "function": {
-        "name": "propose_delete_file",
-        "description": "Propose deleting a file inside the selected workspace. This is high impact and must always receive a separate explicit user confirmation after the diff/review screen.",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "path": {
-              "type": "string",
-              "description": "Workspace-relative existing file path."
-            },
-            "reason": {
-              "type": "string",
-              "maxLength": 1000
-            }
-          },
-          "required": [
-            "path",
-            "reason"
-          ],
-          "additionalProperties": false
-        }
-      }
     }
   ]
 }
