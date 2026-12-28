@@ -47,6 +47,8 @@ int main(void) {
     assert(!strcmp(proposal->proposed_content, "hello\n"));
     assert(proposal->proposed_hash == wb_proposals_hash64("hello\n", 6));
     assert(wb_proposals_render_diff(&store, create_id, readback, sizeof(readback), &length));
+    assert(strstr(readback, "--- /dev/null\n"));
+    assert(strstr(readback, "+hello\n"));
     /* Apply once; a repeated create must never replace the existing destination. */
     assert(wb_proposals_apply_create(&store, &workspace, create_id) == WB_PROPOSAL_OK);
     assert(wb_workspace_read_text(&workspace, "generated.txt", readback, sizeof(readback), &length));
@@ -56,8 +58,6 @@ int main(void) {
     create_id = 0;
     assert(wb_proposals_stage_create(&store, &workspace, "generated.txt",
         "replacement", 11, "Must not replace existing file", &create_id) == WB_PROPOSAL_INVALID);
-    assert(strstr(readback, "--- /dev/null\n"));
-    assert(strstr(readback, "+hello\n"));
 
     assert(wb_proposals_stage_update(&store, &workspace, "config.json",
         "{\"enabled\":true}\n", 17, "Enable feature", &update_id) == WB_PROPOSAL_OK);
