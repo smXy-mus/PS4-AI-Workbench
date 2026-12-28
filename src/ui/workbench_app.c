@@ -157,9 +157,9 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
 void wb_app_draw(void) {
     if (!active) return;
     if (in_preview) {
-        SetRow rows[1] = {{"Text preview", note, NULL, SR_INFO, 0}};
+        SetRow rows[1] = {{"Text preview", NULL, NULL, SR_INFO, 0}};
         draw_settings_page("Workbench", "File preview", rows, 1, 0,
-                           "CIRCLE  Back to files", toast, toast ? 1.0f : 0.0f);
+                           note, toast, toast ? 1.0f : 0.0f);
         return;
     }
     enum { VISIBLE_ROWS = 6 };
