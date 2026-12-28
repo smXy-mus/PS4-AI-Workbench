@@ -65,7 +65,7 @@ int main(void) {
 
     assert(wb_workspace_replace_text(&ws, "readme.txt", "alpha\\nbeta\\n", 11,
                                      "changed\\n", 8, backup_rel, sizeof(backup_rel)));
-    assert(!strcmp(backup_rel, ".wb-backups/wb-XXXXXX") == 0);
+    assert(strncmp(backup_rel, ".wb-backups/wb-", 15) == 0);
     assert(wb_workspace_read_text(&ws, "readme.txt", buffer, sizeof(buffer), &length));
     assert(length == 8 && !strcmp(buffer, "changed\\n"));
     assert(wb_workspace_read_text(&ws, backup_rel, backup_buffer, sizeof(backup_buffer), &backup_length));
