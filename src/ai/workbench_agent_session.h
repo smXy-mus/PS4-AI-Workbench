@@ -23,9 +23,9 @@ typedef enum {
 typedef int (*WbAgentTransportFn)(void *context, const char *request,
                                  char *response, size_t response_capacity);
 
-/* dispatch is called by the session worker through a main-thread handoff.
- * It returns the assistant tool-call message and matching tool result message.
- * It must not apply proposals or write workspace files. */
+/* Optional when tools are disabled. If the model requests a tool, dispatch is
+ * called through a main-thread handoff and returns the matching assistant/tool
+ * messages. It must not apply proposals or write workspace files. */
 typedef int (*WbAgentDispatchFn)(void *context, const WbAgentReply *reply,
                                  char *assistant_message, size_t assistant_capacity,
                                  char *tool_message, size_t tool_capacity);
