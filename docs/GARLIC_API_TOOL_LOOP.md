@@ -35,6 +35,12 @@ This document follows the API section of the pinned upstream README at commit `6
 
 `src/ai/workbench_tools.c` implements the allowlisted JSON dispatcher and is included by the Garlic overlay script. Host tests exercise recursive listing, bounded reads, literal search, proposal staging, traversal rejection, and unknown-tool rejection. `src/ai/workbench_agent_protocol.c` now parses one non-streaming Garlic completion, extracts one bounded tool call, formats the assistant `tool_calls` plus matching `role: tool` messages, builds the initial system/user messages, appends follow-up messages, and builds bounded non-streaming request JSON with `parallel_tool_calls: false`. It extracts the `tools` array from the catalog packaged at `/app0/assets/workbench_tools.json`. `wb_agent_execute_reply()` connects a parsed call to `wb_tools_dispatch()` on the workspace-owning thread; the host test verifies that a create-file call stages a proposal without creating the destination file. The remaining integration task is the asynchronous request/response transport and UI task lifecycle. Do not implement this by making a blocking loopback HTTP request from Garlic's own model thread: the API server schedules inference on that same main thread.
 
+## Bounded session core
+
+`workbench_agent_session.c` now owns the bounded request/tool/follow-up state machine independently of Garlic's UI and socket layer. It allocates its large JSON buffers on the heap, makes at most eight model requests, checks cancellation between transport and dispatch stages, rejects malformed/oversized completions, and returns the final assistant text separately from staged proposals. Transport and dispatch are injected callbacks so host tests can exercise the orchestration without a PS4 socket or model.
+
+This is not yet the PS4 network integration: the transport callback still needs a dedicated worker implementation, and the dispatch callback must synchronously hand work to the Garlic main/UI thread before touching the proposal store. Do not wire a blocking loopback request into the Garlic model thread. The session module is safe to use only when those callback ownership rules are honored.
+
 ## Failure handling
 
 - `400 context_length_exceeded`: reduce selected file excerpts and retry once; never silently truncate code in the middle of a token or source file.
