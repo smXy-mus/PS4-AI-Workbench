@@ -16,6 +16,8 @@ jobs:
           repository: leonardo-alegria/garlic-llm
           ref: 6b7dee70698a2dd21d0e9509316a23bff6e1557c
           path: vendor/garlic-llm
+      - name: Validate build scripts
+        run: bash -n scripts/apply_garlic_workbench.sh scripts/build_beta_pkg.sh
       - name: Apply Workbench overlay (idempotent)
         run: |
           bash scripts/apply_garlic_workbench.sh
