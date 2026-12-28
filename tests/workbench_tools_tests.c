@@ -86,6 +86,21 @@ int main(void) {
              "{\"path\":\".wb-backups/old.txt\"}", out, sizeof(out));
     assert(strstr(out, "\"ok\":false") != NULL);
 
+    run_tool(&ws, &store, "list_workspace_files",
+             "{\"directory\":\"\",\"recursive\":false,\"extra\":1}", out, sizeof(out));
+    assert(strstr(out, "\"ok\":false") != NULL);
+
+    run_tool(&ws, &store, "list_workspace_files",
+             "{\"directory\":\"\",\"directory\":\"sub\"}", out, sizeof(out));
+    assert(strstr(out, "Invalid JSON arguments") != NULL);
+
+    run_tool(&ws, &store, "propose_create_file",
+             "{\"path\":\"bad.txt\",\"content\":\"\\\\u0000\",\"reason\":\"nul\"}", out, sizeof(out));
+    assert(strstr(out, "\"ok\":false") != NULL);
+
+    assert(wb_tools_dispatch(&ws, &store, "read_workspace_file",
+             "{\"path\":\"sub/a.txt\"}", out, 16) == 0);
+
     run_tool(&ws, &store, "unknown_tool", "{}", out, sizeof(out));
     assert(strstr(out, "not allowlisted") != NULL);
 
