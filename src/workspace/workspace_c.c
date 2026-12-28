@@ -285,11 +285,9 @@ int wb_workspace_replace_text(
     if (n < 0 || (size_t)n >= sizeof(backup_template)) goto cleanup;
     backup_fd = mkstemp(backup_template);
     if (backup_fd < 0) goto cleanup;
-    if (!wb_write_all(backup_fd, old_data, expected_length) || fsync(backup_fd) != 0 ||
-        close(backup_fd) != 0) {
-        backup_fd = -1;
+    if (!wb_write_all(backup_fd, old_data, expected_length) || fsync(backup_fd) != 0)
         goto cleanup;
-    }
+    if (close(backup_fd) != 0) { backup_fd = -1; goto cleanup; }
     backup_fd = -1;
 
     slash = strrchr(backup_template, '/');
@@ -301,11 +299,9 @@ int wb_workspace_replace_text(
     temp_fd = mkstemp(temp_template);
     if (temp_fd < 0) goto cleanup;
     if (fchmod(temp_fd, old_st.st_mode & 0777) != 0 ||
-        !wb_write_all(temp_fd, new_content, new_length) || fsync(temp_fd) != 0 ||
-        close(temp_fd) != 0) {
-        temp_fd = -1;
+        !wb_write_all(temp_fd, new_content, new_length) || fsync(temp_fd) != 0)
         goto cleanup;
-    }
+    if (close(temp_fd) != 0) { temp_fd = -1; goto cleanup; }
     temp_fd = -1;
     if (rename(temp_template, target) != 0) goto cleanup;
 
