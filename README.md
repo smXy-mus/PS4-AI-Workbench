@@ -18,15 +18,17 @@ Implemented on branch `workbench-gui`:
 - Native Workbench explorer screen rendered through Garlic's existing UI.
 - OPTIONS + TRIANGLE opens/closes the explorer without replacing the normal chat controls.
 - DualShock 4 navigation: Up/Down select, Cross opens, Circle goes back, Triangle closes, Square creates an empty file.
+- USB keyboard navigation: arrows, Enter, Escape; Ctrl+F filters the current folder, Ctrl+P opens a workspace-relative path, Ctrl+Z/Ctrl+Y undo/redo in preview.
+- Native USB mouse adapter: pointer, wheel navigation, click-to-select, double-click-to-open/edit, right-click back.
 - Workspace root: `/data/workbench`.
 - Bounded text preview and single-file text editing through Garlic's keyboard (up to 4095 bytes).
 - One-step L1 undo / R1 redo for the last saved edit; both operations create backups and refuse stale-file writes.
 - Text saves create a private backup under `.wb-backups/`, write through a temporary file, and refuse to save if the source changed since it was opened.
-- CI checks the overlay against the pinned Garlic 1.23 `ui.h`, patches the real pinned `main.c` twice to verify idempotence, builds the host modules, and runs workspace tests.
+- CI checks the overlay against the pinned Garlic 1.23 `ui.h`, patches the real pinned `main.c` and `ui.c` twice to verify idempotence, compiles the keyboard/mouse adapters on host stubs, and tests workspace plus mouse hit-testing.
 
 Not yet implemented or verified:
 - The overlay has not yet been compiled with the OpenOrbis PS4 toolchain or launched on a console.
-- Tabs, undo/redo, search, AI task composer, Garlic tool-call dispatcher, AI diff review, operation journal, rollback, and export.
+- Tabs, full source-editor key handling, mouse text selection/drag-resizing, AI task composer, Garlic tool-call dispatcher, AI diff review, operation journal, rollback, and export.
 - Firmware 14.05 launch and 27B memory behavior.
 - Installable PKG and on-console input acceptance.
 
