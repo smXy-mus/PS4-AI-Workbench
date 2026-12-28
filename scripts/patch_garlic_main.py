@@ -6,11 +6,12 @@ main = Path(__file__).resolve().parents[1] / "vendor" / "garlic-llm" / "chat" / 
 text = main.read_text(encoding="utf-8")
 
 include = '#include "workbench_app.h"'
+input_include = '#include "workbench_input_ps4.c"'
 if include not in text:
     anchor = '#include "ui.h"'
     if text.count(anchor) != 1:
         raise SystemExit("Cannot safely locate Garlic ui.h include")
-    text = text.replace(anchor, anchor + "\n" + include, 1)
+    text = text.replace(anchor, anchor + "\n" + include + "\n" + input_include, 1)
 
 anchor = """        uint32_t pressed = buttons & ~prev;
         prev = buttons;
