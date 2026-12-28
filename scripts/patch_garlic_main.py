@@ -14,6 +14,11 @@ if include not in text:
         raise SystemExit("Cannot safely locate Garlic ui.h include")
     text = text.replace(anchor, anchor + "\n" + include + "\n" + input_include, 1)
 
+if mouse_include not in text:
+    if text.count(input_include) != 1:
+        raise SystemExit("Cannot safely locate Workbench keyboard adapter include")
+    text = text.replace(input_include, input_include + "\n" + mouse_include, 1)
+
 anchor = """        uint32_t pressed = buttons & ~prev;
         prev = buttons;
         if (generating) {"""
