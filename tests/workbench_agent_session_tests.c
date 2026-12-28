@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-typedef struct { int calls; int dispatches; int cancel_after; } Mock;
+typedef struct { int calls; int dispatches; int cancel_after; int always_tool; int transport_fail; int bad_reply; int dispatch_fail; } Mock;
 static const char *tool_reply =
 "{\"choices\":[{\"message\":{\"content\":\"\",\"tool_calls\":[{\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"propose_create_file\",\"arguments\":\"{\\\"path\\\":\\\"hello.txt\\\",\\\"content\\\":\\\"hello\\\"}\"}}]}}]}";
 static const char *final_reply =
@@ -12,13 +12,17 @@ static int mock_transport(void *opaque, const char *request, char *response, siz
     Mock *m=(Mock*)opaque;
     assert(strstr(request, "\"parallel_tool_calls\":false"));
     assert(strstr(request, "\"stream\":false"));
-    snprintf(response, cap, "%s", m->calls++ == 0 ? tool_reply : final_reply);
+    ++m->calls;
+    if (m->transport_fail) return 0;
+    snprintf(response, cap, "%s", m->bad_reply ? "{bad" :
+             (m->always_tool || m->calls == 1 ? tool_reply : final_reply));
     return 1;
 }
 static int mock_dispatch(void *opaque, const WbAgentReply *reply,
                          char *assistant, size_t ac, char *tool, size_t tc) {
     Mock *m=(Mock*)opaque;
     assert(reply->has_tool_calls && reply->call_count == 1);
+    if (m->dispatch_fail) return 0;
     ++m->dispatches;
     snprintf(assistant, ac, "{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"propose_create_file\",\"arguments\":\"{}\"}}]}");
     snprintf(tool, tc, "{\"role\":\"tool\",\"tool_call_id\":\"call-1\",\"content\":\"staged\"}");
@@ -41,6 +45,24 @@ int main(void) {
     memset(&mock,0,sizeof(mock));
     mock.cancel_after=1;
     assert(wb_agent_session_run(&c,answer,sizeof(answer),&rounds)==WB_AGENT_SESSION_CANCELLED);
+
+    memset(&mock,0,sizeof(mock));
+    mock.transport_fail=1;
+    assert(wb_agent_session_run(&c,answer,sizeof(answer),&rounds)==WB_AGENT_SESSION_TRANSPORT_ERROR);
+
+    memset(&mock,0,sizeof(mock));
+    mock.bad_reply=1;
+    assert(wb_agent_session_run(&c,answer,sizeof(answer),&rounds)==WB_AGENT_SESSION_INVALID_REPLY);
+
+    memset(&mock,0,sizeof(mock));
+    mock.dispatch_fail=1;
+    assert(wb_agent_session_run(&c,answer,sizeof(answer),&rounds)==WB_AGENT_SESSION_TOOL_ERROR);
+
+    memset(&mock,0,sizeof(mock));
+    mock.always_tool=1;
+    assert(wb_agent_session_run(&c,answer,sizeof(answer),&rounds)==WB_AGENT_SESSION_LIMIT);
+    assert(mock.calls==WB_AGENT_MAX_ROUNDS && mock.dispatches==WB_AGENT_MAX_ROUNDS);
+    assert(rounds==WB_AGENT_MAX_ROUNDS);
     puts("agent session tests passed");
     return 0;
 }
