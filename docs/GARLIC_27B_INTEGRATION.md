@@ -1,0 +1,92 @@
+# Garlic LLM 27B integration
+
+## Decision
+
+The target inference backend is **Garlic LLM 1.23 with Ternary Bonsai 2.5 27B**. Do not implement a second inference engine and do not attempt to load the 27B weights with llama.cpp or another generic runtime.
+
+The preferred product direction is a **Garlic-based integrated application**: keep Garlic's PS4 GPU inference path and add the Workbench workspace, editor, review UI, and file tools in the same application. A separate Workbench PKG that expects Garlic to remain running beside it is not the baseline design; PS4 foreground-app and memory constraints make that an unreliable assumption.
+
+## Upstream facts to preserve
+
+- Upstream project: https://github.com/leonardo-alegria/garlic-llm
+- Upstream application code: GPL-3.0.
+- Target model: Ternary Bonsai 2.5 27B, model weights retain their own Apache-2.0 licence.
+- The 27B package is approximately 6.8 GB and contains the application plus the model in Garlic's own converted format.
+- Garlic 1.23 exposes an OpenAI-compatible API at `http://<console-ip>:8080/v1`.
+- `POST /v1/chat/completions` supports OpenAI-style function/tool calling. The model returns `tool_calls`; the client executes each approved tool and sends its result back as a `role: "tool"` message.
+- `GET /v1/models` reports the loaded model and its context length. The 27B context is up to 32K tokens with the second memory block and 16K in reduced mode.
+- Only one model request runs at a time. The API has a bounded queue; the client must handle busy responses and `Retry-After`.
+- The API is disabled until enabled in Garlic's UI/settings. If an API key is configured, the client must send it as a Bearer token.
+- Garlic 1.23 supports requests up to 1 MiB. Workbench must still keep requests smaller and budget context carefully.
+
+These are upstream 1.23 facts, not proof that firmware 14.05 works. The upstream published firmware list includes 14.00 and 14.02 but does not list 14.05.
+
+## Integration modes
+
+### Preferred: same-process integration
+
+Fork or otherwise build on the Garlic application source under its GPL-3.0 terms. Add Workbench modules to the same application process so the loaded 27B model remains resident while the user browses and edits files.
+
+Required modules:
+1. Workspace picker and safe filesystem service.
+2. File-type registry and text extraction adapters.
+3. Model tool catalog and tool-call loop.
+4. Proposal store for generated edits.
+5. Diff review, apply, backup, and rollback.
+6. DualShock 4 and keyboard/mouse Workbench screens.
+
+Do not modify the inference kernels or model weight format unless a demonstrated requirement makes it unavoidable.
+
+### Development fallback: API client
+
+A host-side or companion client may connect to Garlic's API for protocol development. This validates tool schemas and agent-loop behavior, but it is not the final on-console architecture by itself. A separate PS4 application must not assume Garlic can stay resident in the background.
+
+## Model selection and context policy
+
+- Pin the target model to the 27B entry reported by `GET /v1/models`; do not guess an undocumented model identifier.
+- At startup, call `GET /health` and `GET /v1/models`.
+- Read `context_length` from the model response and reserve space for system instructions, tool schemas, file excerpts, conversation, and output.
+- Never send entire directory trees or large files by default. Use file listing, bounded reads, search, and chunked excerpts.
+- Prefer a focused task bundle: user request + selected files + relevant search results.
+- If the server reports busy, wait according to `Retry-After`; do not flood the console with concurrent generations.
+- If the selected model is not the 27B, show that clearly and do not silently claim a 27B result.
+
+## Tool-call contract
+
+The model may request only the functions declared in `../src/ai/tool_catalog.json`. Tool calls are proposals for application-side operations, not direct filesystem authority.
+
+The application must:
+1. Parse and validate the complete tool-call JSON.
+2. Reject unknown tool names and malformed arguments.
+3. Resolve all paths against the active workspace.
+4. Enforce per-call and per-task size limits.
+5. Return only the requested bounded result.
+6. Treat write/delete calls as proposed changes stored in a staging area.
+7. Require explicit user approval in the diff UI before applying changes.
+8. Record hashes and backups for every applied operation.
+
+The model must never receive an unrestricted shell, arbitrary process execution, or direct access to system/title/save-data paths.
+
+## API compatibility checklist
+
+- [ ] Detect Garlic 1.23 or a later explicitly tested compatible API.
+- [ ] Confirm `GET /health`, including busy/waiting fields.
+- [ ] Confirm `GET /v1/models` identifies the loaded 27B model and context length.
+- [ ] Confirm Bearer-key handling when configured.
+- [ ] Send a small request with one tool definition.
+- [ ] Handle a non-streamed tool call.
+- [ ] Handle a streamed tool call (calls arrive as complete objects at the end of the stream).
+- [ ] Return tool output as a `role: "tool"` message with the matching tool-call ID.
+- [ ] Test multiple sequential tool calls and bounded queue behavior.
+- [ ] Test context overflow and busy responses.
+- [ ] Repeat all checks on the target PS4 Slim and firmware 14.05.
+
+## Firmware and hardware gate
+
+The target is PS4 Slim CUH-2208B on firmware 14.05 with GoldHEN. Upstream Garlic's published compatibility list does not currently include 14.05. Treat it as **unverified**, not compatible or incompatible, until an actual launch and model-load test is recorded.
+
+The 27B is memory-sensitive. Test both the normal and reduced-memory paths if the upstream application exposes them. Do not promise full 32K context or full-model operation until verified on the target console.
+
+## Licensing and attribution
+
+Garlic's application code is GPL-3.0. A distributed derivative must comply with GPL-3.0, including preserving notices and providing the corresponding source under the licence's terms. The model weights have separate licensing; preserve their own notices and attribution. Do not copy the 6.8 GB model package or model weights into this repository.
