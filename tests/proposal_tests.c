@@ -81,7 +81,7 @@ int main(void) {
     assert(wb_proposals_get(&store, update_id));
 
     /* A changed source invalidates the staged proposal; it must not overwrite it. */
-    put_file(existing, "{\\"enabled\\":true}\\n", 17);
+    put_file(existing, "{\\"enabled\\":true}\n", 17);
     {
         char backup[WB_PATH_MAX];
         assert(wb_proposals_apply_update(&store, &workspace, update_id,
@@ -90,13 +90,13 @@ int main(void) {
         assert(file);
         assert(fread(readback, 1, sizeof(readback), file) == 17);
         fclose(file);
-        assert(!memcmp(readback, "{\\"enabled\\":true}\\n", 17));
+        assert(!memcmp(readback, "{\\"enabled\\":true}\n", 17));
     }
 
     /* Restage against current bytes, then apply and verify the backup. */
     assert(wb_proposals_discard(&store, update_id));
     assert(wb_proposals_stage_update(&store, &workspace, "config.json",
-        "{\\"enabled\\":false}\\n", 18, "Disable feature", &update_id) == WB_PROPOSAL_OK);
+        "{\\"enabled\\":false}\n", 18, "Disable feature", &update_id) == WB_PROPOSAL_OK);
     {
         char backup[WB_PATH_MAX], backup_full[WB_PATH_MAX];
         size_t backup_length = 0;
@@ -105,11 +105,11 @@ int main(void) {
         assert(wb_workspace_read_text(&workspace, "config.json",
             readback, sizeof(readback), &backup_length));
         assert(backup_length == 18);
-        assert(!memcmp(readback, "{\\"enabled\\":false}\\n", 18));
+        assert(!memcmp(readback, "{\\"enabled\\":false}\n", 18));
         assert(wb_workspace_read_text(&workspace, backup,
             readback, sizeof(readback), &backup_length));
         assert(backup_length == 17);
-        assert(!memcmp(readback, "{\\"enabled\\":true}\\n", 17));
+        assert(!memcmp(readback, "{\\"enabled\\":true}\n", 17));
         snprintf(backup_full, sizeof(backup_full), "%s/%s", root, backup);
         unlink(backup_full);
     }
