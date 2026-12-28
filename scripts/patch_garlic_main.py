@@ -94,6 +94,17 @@ if replacement not in text:
         raise SystemExit("Cannot safely locate main-loop input dispatch")
     text = text.replace(anchor, replacement, 1)
 
+required_main = (
+    '#include "workbench_app.h"',
+    "wb_app_handle(wb_buttons, keyboard)",
+    "if (wb_app_active()) {",
+    "ui_backdrop_draw();",
+    "wb_app_draw();",
+)
+missing = [marker for marker in required_main if marker not in text]
+if missing:
+    raise SystemExit("Workbench main-loop patch incomplete; missing: " + ", ".join(missing))
+
 main.write_text(text, encoding="utf-8")
 
 ui = main.parent / "ui.c"
@@ -106,4 +117,6 @@ if ui_include not in ui_text:
     ui_text = ui_text.replace(ui_anchor, ui_anchor + "\n" + ui_include, 1)
     ui.write_text(ui_text, encoding="utf-8")
 
-print("Garlic main loop routes input to Workbench; UI row hit-testing is installed.")
+if ui_include not in ui_text:
+    raise SystemExit("Workbench mouse UI include was not installed")
+print("Garlic main loop routes input to Workbench; API inference preserves Workbench rendering; mouse UI is installed.")
