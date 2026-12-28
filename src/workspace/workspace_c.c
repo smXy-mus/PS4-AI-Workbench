@@ -353,7 +353,7 @@ static int wb_open_parent_fd(const WbWorkspace* ws, const char* relative,
     while (*cursor) {
         char* next = strchr(cursor, '/');
         int child;
-        if (next) *next = '\\0';
+        if (next) *next = '\0';
         child = openat(dirfd, cursor, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
         close(dirfd);
         if (child < 0) return -1;
@@ -370,7 +370,7 @@ int wb_workspace_create_text(
     char basename[WB_PATH_MAX];
     int parent_fd, file_fd, ok = 0;
     if (!ws || !content || content_length > 1024u * 1024u ||
-        (content_length && memchr(content, '\\0', content_length))) return 0;
+        (content_length && memchr(content, '\0', content_length))) return 0;
     parent_fd = wb_open_parent_fd(ws, relative_path, basename, sizeof(basename));
     if (parent_fd < 0) return 0;
     file_fd = openat(parent_fd, basename,
