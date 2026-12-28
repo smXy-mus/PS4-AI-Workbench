@@ -273,6 +273,7 @@ static void edit_current_file(WbKeyboardFn keyboard) {
                 }
             }
     }
+}
 
 void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
     WbMouseState mouse;
