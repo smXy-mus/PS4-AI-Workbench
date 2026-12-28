@@ -18,7 +18,7 @@ int main(void) {
     const char *template =
         "{\"choices\":[{\"message\":{\"content\":null,\"tool_calls\":[{\"id\":\"call_stage_1\","
         "\"type\":\"function\",\"function\":{\"name\":\"propose_create_file\","
-        "\"arguments\":\"{\\\"path\\\":\\\"notes/result.txt\\\",\\\"content\\\":\\\"hello\\\\nworld\\\",\\\"reason\\\":\\\"agent test\\\"}\"}}]},"
+        "\"arguments\":\"{\\\"path\\\":\\\"result.txt\\\",\\\"content\\\":\\\"hello\\\\nworld\\\",\\\"reason\\\":\\\"agent test\\\"}\"}}]},"
         "\"finish_reason\":\"tool_calls\"}]}";
 
     assert(mkdtemp(root) != NULL);
@@ -34,7 +34,7 @@ int main(void) {
     assert(strstr(tool, "awaiting_review") != NULL);
     proposal = wb_proposals_get(&proposals, 1);
     assert(proposal != NULL && proposal->kind == WB_PROPOSAL_CREATE);
-    assert(snprintf(path, sizeof(path), "%s/notes", root) > 0);
+    assert(snprintf(path, sizeof(path), "%s/result.txt", root) > 0);
     assert(access(path, F_OK) != 0); /* Tool execution stages; it never creates destination folders/files. */
 
     wb_proposals_dispose(&proposals);
