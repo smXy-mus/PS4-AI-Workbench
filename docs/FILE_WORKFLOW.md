@@ -39,6 +39,19 @@ ZIP and supported archive formats may be listed and selectively extracted into a
 
 Unknown binary formats are classified and copied unchanged unless a safe, format-specific adapter exists.
 
+## Current implementation boundary
+
+The current Workbench overlay has a deliberately smaller manual-edit path than the complete AI workflow above:
+
+- The explorer can preview eligible text files up to the current 4095-byte editor limit.
+- Square opens Garlic's keyboard with the file contents prefilled; confirming the keyboard result requests a save.
+- Before replacing a file, the workspace layer verifies that the on-disk bytes still match the version originally opened. A mismatch blocks the save rather than silently overwriting newer content.
+- A backup is written under the workspace's hidden `.wb-backups/` directory, then the replacement is written to a temporary file and atomically renamed into place.
+- Binary files and files outside the bounded text reader are not editable through this screen.
+- This is source- and host-CI-validated behavior, not yet a verified PS4 runtime result.
+
+The AI tool dispatcher is not connected to this write path. Model-generated changes must remain proposals until the separate diff-review and explicit-approval flow is implemented.
+
 ## Initial limits
 
 These are conservative application limits, not Garlic API limits; make them configurable after device testing.
