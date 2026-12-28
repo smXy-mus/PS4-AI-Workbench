@@ -2,6 +2,7 @@
 #include "workbench_tools.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef struct { const char *p; size_t n, pos; } Json;
