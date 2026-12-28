@@ -24,4 +24,9 @@ if(BUILD_TESTING)
     add_executable(workspace_c_tests tests/workspace_c_tests.c)
     target_link_libraries(workspace_c_tests PRIVATE workbench_core)
     add_test(NAME workspace_c_tests COMMAND workspace_c_tests)
+
+    # Compile the native explorer against the exact public UI shape it consumes.
+    # This is a syntax/ABI-surface check; the real Garlic UI is supplied by the pinned overlay.
+    add_library(workbench_ui_compile OBJECT src/ui/workbench_app.c)
+    target_include_directories(workbench_ui_compile PRIVATE tests/stubs src/workspace)
 endif()
