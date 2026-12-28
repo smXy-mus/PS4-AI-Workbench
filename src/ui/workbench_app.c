@@ -21,7 +21,12 @@ static char cwd[WB_PATH_MAX];
 static char labels[WB_UI_ENTRIES + 1][112];
 static char descs[WB_UI_ENTRIES + 1][96];
 static char preview[WB_UI_TEXT];
+static char original[WB_UI_TEXT];
+static char opened_path[WB_PATH_MAX];
 static char note[640];
+static char save_toast[160];
+static size_t original_length;
+static int preview_editable;
 static int selected;
 static int first_visible;
 static int active;
@@ -30,6 +35,7 @@ static const char *toast;
 
 static int collect_entry(const WbEntry *entry, void *unused) {
     (void)unused;
+    if (entry->is_directory && !strcmp(entry->path, ".wb-backups")) return 1;
     if (entry_count >= WB_UI_ENTRIES) return 0;
     entries[entry_count++] = *entry;
     return 1;
@@ -90,15 +96,18 @@ static void open_selected(void) {
         return;
     }
     size_t n = 0;
-    if (!wb_workspace_read_text(&workspace, e->path, preview, sizeof(preview), &n)) {
+    preview_editable = wb_workspace_read_text(&workspace, e->path, preview, sizeof(preview), &n);
+    if (!preview_editable) {
         snprintf(preview, sizeof(preview), "This file is binary, too large, or cannot be read.");
-        n = strlen(preview);
+        original_length = 0;
+        opened_path[0] = '\0';
+    } else {
+        memcpy(original, preview, n + 1);
+        original_length = n;
+        snprintf(opened_path, sizeof(opened_path), "%s", e->path);
     }
-    if (n > 520) {
-        preview[500] = '\0';
-        strcat(preview, "\n\n[Preview truncated]");
-    }
-    snprintf(note, sizeof(note), "%s\n\n%s", e->path, preview);
+    snprintf(note, sizeof(note), "%s\n\n%.500s%s", e->path, preview,
+             n > 500 ? "\n\n[Preview truncated]" : "");
     in_preview = 1;
 }
 
@@ -143,8 +152,34 @@ static void create_empty(WbKeyboardFn keyboard) {
 void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
     if (!active) return;
     if (in_preview) {
-        if (pressed & 0x00000002u) in_preview = 0;      /* Circle: back to list */
-        else if (pressed & 0x00000004u) active = 0;    /* Triangle: close Workbench */
+        if (pressed & 0x00000002u) { in_preview = 0; preview_editable = 0; } /* Circle */
+        else if (pressed & 0x00000004u) { active = 0; preview_editable = 0; } /* Triangle */
+        else if ((pressed & 0x00000040u) && preview_editable && keyboard) { /* Square: edit/save */
+            char edited[WB_UI_TEXT];
+            char backup[128];
+            size_t edited_length;
+            memcpy(edited, preview, strlen(preview) + 1);
+            if (keyboard(edited, (int)sizeof(edited), 1)) {
+                edited[sizeof(edited) - 1] = '\0';
+                edited_length = strlen(edited);
+                if (edited_length == original_length &&
+                    memcmp(edited, original, original_length) == 0) {
+                    toast = "No changes";
+                } else if (wb_workspace_replace_text(&workspace, opened_path,
+                               original, original_length, edited, edited_length,
+                               backup, sizeof(backup))) {
+                    memcpy(preview, edited, edited_length + 1);
+                    memcpy(original, edited, edited_length + 1);
+                    original_length = edited_length;
+                    snprintf(save_toast, sizeof(save_toast), "Saved · backup: %s", backup);
+                    toast = save_toast;
+                    snprintf(note, sizeof(note), "%s\n\n%.500s%s", opened_path, preview,
+                             edited_length > 500 ? "\n\n[Preview truncated]" : "");
+                } else {
+                    toast = "Save blocked: file changed or backup/write failed";
+                }
+            }
+        }
         return;
     }
     if (pressed & 0x00000002u) { go_parent(); return; } /* Circle */
@@ -159,8 +194,8 @@ void wb_app_draw(void) {
     if (!active) return;
     if (in_preview) {
         SetRow rows[1] = {{"Text preview", NULL, NULL, SR_INFO, 0}};
-        draw_settings_page("Workbench", "File preview", rows, 1, 0,
-                           note, toast, toast ? 1.0f : 0.0f);
+        draw_settings_page("Workbench", preview_editable ? "Text preview · □ Edit/save" : "File preview",
+                           rows, 1, 0, note, toast, toast ? 1.0f : 0.0f);
         return;
     }
     enum { VISIBLE_ROWS = 6 };
