@@ -215,3 +215,116 @@ int wb_workspace_resolve_new(
     }
     return 1;
 }
+
+
+static int wb_write_all(int fd, const char* data, size_t length) {
+    size_t done = 0;
+    while (done < length) {
+        ssize_t n = write(fd, data + done, length - done);
+        if (n <= 0) return 0;
+        done += (size_t)n;
+    }
+    return 1;
+}
+
+int wb_workspace_replace_text(
+    const WbWorkspace* ws,
+    const char* relative_path,
+    const char* expected_original,
+    size_t expected_length,
+    const char* new_content,
+    size_t new_length,
+    char* backup_relative,
+    size_t backup_capacity) {
+
+    char joined[WB_PATH_MAX], target[WB_PATH_MAX], backup_dir[WB_PATH_MAX];
+    char backup_real[PATH_MAX], backup_template[WB_PATH_MAX + 32];
+    char temp_template[WB_PATH_MAX + 32], backup_name[WB_PATH_MAX];
+    char parent[WB_PATH_MAX];
+    struct stat link_st, old_st, backup_st;
+    char* old_data = NULL;
+    size_t done = 0;
+    int source = -1, backup_fd = -1, temp_fd = -1, ok = 0;
+    int n;
+    char* slash;
+
+    if (!ws || !relative_path || !expected_original || !new_content ||
+        !backup_relative || backup_capacity == 0 ||
+        expected_length > 1024u * 1024u || new_length > 1024u * 1024u ||
+        memchr(expected_original, '\\0', expected_length) ||
+        memchr(new_content, '\\0', new_length)) return 0;
+
+    if (!wb_join(joined, sizeof(joined), ws->root, relative_path) ||
+        lstat(joined, &link_st) != 0 || S_ISLNK(link_st.st_mode) ||
+        !wb_resolve_existing(ws, relative_path, target, sizeof(target))) return 0;
+
+    source = open(target, O_RDONLY);
+    if (source < 0 || fstat(source, &old_st) != 0 || !S_ISREG(old_st.st_mode) ||
+        old_st.st_size < 0 || (uint64_t)old_st.st_size > 1024u * 1024u ||
+        (size_t)old_st.st_size != expected_length) goto cleanup;
+
+    old_data = (char*)malloc(expected_length ? expected_length : 1);
+    if (!old_data) goto cleanup;
+    while (done < expected_length) {
+        ssize_t r = read(source, old_data + done, expected_length - done);
+        if (r <= 0) goto cleanup;
+        done += (size_t)r;
+    }
+    if (memcmp(old_data, expected_original, expected_length) != 0) goto cleanup;
+    close(source);
+    source = -1;
+
+    n = snprintf(backup_dir, sizeof(backup_dir), "%s/.wb-backups", ws->root);
+    if (n < 0 || (size_t)n >= sizeof(backup_dir)) goto cleanup;
+    if (mkdir(backup_dir, 0700) != 0 && errno != EEXIST) goto cleanup;
+    if (lstat(backup_dir, &backup_st) != 0 || !S_ISDIR(backup_st.st_mode) ||
+        S_ISLNK(backup_st.st_mode) || !realpath(backup_dir, backup_real) ||
+        !wb_path_is_within(ws->root, backup_real)) goto cleanup;
+
+    n = snprintf(backup_template, sizeof(backup_template), "%s/wb-XXXXXX", backup_real);
+    if (n < 0 || (size_t)n >= sizeof(backup_template)) goto cleanup;
+    backup_fd = mkstemp(backup_template);
+    if (backup_fd < 0) goto cleanup;
+    if (!wb_write_all(backup_fd, old_data, expected_length) || fsync(backup_fd) != 0 ||
+        close(backup_fd) != 0) {
+        backup_fd = -1;
+        goto cleanup;
+    }
+    backup_fd = -1;
+
+    slash = strrchr(backup_template, '/');
+    if (!slash || snprintf(backup_name, sizeof(backup_name), ".wb-backups/%s", slash + 1) >= (int)sizeof(backup_name) ||
+        strlen(backup_name) + 1 > backup_capacity) goto cleanup;
+
+    n = snprintf(temp_template, sizeof(temp_template), "%s.wbtmp-XXXXXX", target);
+    if (n < 0 || (size_t)n >= sizeof(temp_template)) goto cleanup;
+    temp_fd = mkstemp(temp_template);
+    if (temp_fd < 0) goto cleanup;
+    if (fchmod(temp_fd, old_st.st_mode & 0777) != 0 ||
+        !wb_write_all(temp_fd, new_content, new_length) || fsync(temp_fd) != 0 ||
+        close(temp_fd) != 0) {
+        temp_fd = -1;
+        goto cleanup;
+    }
+    temp_fd = -1;
+    if (rename(temp_template, target) != 0) goto cleanup;
+
+    snprintf(parent, sizeof(parent), "%s", target);
+    slash = strrchr(parent, '/');
+    if (slash) {
+        int dirfd;
+        *slash = '\\0';
+        dirfd = open(parent, O_RDONLY);
+        if (dirfd >= 0) { (void)fsync(dirfd); close(dirfd); }
+    }
+    memcpy(backup_relative, backup_name, strlen(backup_name) + 1);
+    ok = 1;
+
+cleanup:
+    if (source >= 0) close(source);
+    if (backup_fd >= 0) close(backup_fd);
+    if (temp_fd >= 0) close(temp_fd);
+    if (!ok && temp_template[0]) unlink(temp_template);
+    free(old_data);
+    return ok;
+}
