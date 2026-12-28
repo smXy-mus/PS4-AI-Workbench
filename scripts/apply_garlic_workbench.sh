@@ -24,6 +24,8 @@ copy_overlay "$ROOT/src/ui/workbench_app.h" "$CHAT/workbench_app.h"
 copy_overlay "$ROOT/src/ui/workbench_app.c" "$CHAT/workbench_app.c"
 copy_overlay "$ROOT/src/ui/workbench_input_ps4.h" "$CHAT/workbench_input_ps4.h"
 copy_overlay "$ROOT/src/ui/workbench_input_ps4.c" "$CHAT/workbench_input_ps4.c"
+copy_overlay "$ROOT/src/ui/workbench_mouse_ps4.c" "$CHAT/workbench_mouse_ps4.c"
+copy_overlay "$ROOT/src/ui/workbench_ui_mouse.inc" "$CHAT/workbench_ui_mouse.inc"
 
 python3 "$ROOT/scripts/patch_garlic_main.py"
 
@@ -34,6 +36,6 @@ printf '%s\n' "PS4 AI Workbench overlay: workspace filesystem + native explorer 
 echo "Workbench filesystem and explorer UI copied into Garlic chat/."
 echo "Open the explorer with OPTIONS + TRIANGLE; close it with TRIANGLE."
 echo "Browse folders with DS4 or USB keyboard arrows, Enter opens, Escape goes back, Square creates an empty file."
-echo "USB keyboard shortcuts: Ctrl+Z/Ctrl+Y undo/redo in preview. Mouse input is still pending."
+echo "USB keyboard shortcuts: Ctrl+Z/Ctrl+Y undo/redo in preview. USB mouse: pointer, wheel, click-to-select, double-click-to-open."
 echo "Build the 27B target with: cd vendor/garlic-llm && python build_chat.py --27b"
 echo "AI tool dispatch, text editing, diff approval, and rollback are still not implemented."
