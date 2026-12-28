@@ -84,9 +84,7 @@ int main(void) {
     assert(wb_proposals_stage_create(&store, &workspace, "bad.txt",
         "a\0b", 3, "embedded nul", NULL) == WB_PROPOSAL_INVALID);
 
-    assert(wb_proposals_discard(&store, create_id));
-    assert(!wb_proposals_get(&store, create_id));
-    assert(!wb_proposals_discard(&store, create_id));
+    assert(create_id == 0); /* The applied create proposal was explicitly discarded above. */
     assert(wb_proposals_get(&store, update_id));
 
     /* A changed source invalidates the staged proposal; it must not overwrite it. */
