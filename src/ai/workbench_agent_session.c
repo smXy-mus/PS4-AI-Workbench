@@ -13,15 +13,19 @@ WbAgentSessionResult wb_agent_session_run(const WbAgentSessionConfig *c,
                                            unsigned *rounds_used) {
     char *messages = NULL, *next_messages = NULL, *request = NULL, *response = NULL;
     char *assistant = NULL, *tool = NULL;
+    const char *tools_json;
     WbAgentSessionResult result = WB_AGENT_SESSION_BUFFER_ERROR;
     unsigned round = 0;
 
     if (rounds_used) *rounds_used = 0;
     if (final_answer && final_capacity) final_answer[0] = '\0';
-    if (!c || !c->transport || !c->model || !c->tools_json ||
+    if (!c || !c->transport || !c->model ||
         !c->system_prompt || !c->user_task || !final_answer || !final_capacity ||
         c->max_tokens < 1 || c->max_tokens > 8192)
         return WB_AGENT_SESSION_INVALID_REPLY;
+
+    /* A null catalog means a true model-only session: no workspace and no tools. */
+    tools_json = c->tools_json ? c->tools_json : "[]";
 
     messages = (char *)malloc(WB_AGENT_SESSION_JSON_MAX);
     next_messages = (char *)malloc(WB_AGENT_SESSION_JSON_MAX);
@@ -45,7 +49,7 @@ WbAgentSessionResult wb_agent_session_run(const WbAgentSessionConfig *c,
         size_t response_len;
         if (is_cancelled(c)) { result = WB_AGENT_SESSION_CANCELLED; goto cleanup; }
         response[0] = '\0';
-        if (!wb_agent_build_request(c->model, messages, c->tools_json, c->max_tokens,
+        if (!wb_agent_build_request(c->model, messages, tools_json, c->max_tokens,
                                     request, WB_AGENT_SESSION_JSON_MAX)) {
             result = WB_AGENT_SESSION_BUFFER_ERROR;
             goto cleanup;
