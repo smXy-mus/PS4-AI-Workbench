@@ -5,16 +5,18 @@
 - [x] Select Garlic LLM 1.23 and Ternary Bonsai 2.5 27B.
 - [x] Pin upstream source and add reproducible checkout scripts.
 - [x] Inspect upstream build, API, engine, UI, and main-loop integration points.
-- [ ] Fetch pinned source and compile integrated PS4 target with OpenOrbis.
+- [x] Host CI checks the overlay against the pinned Garlic UI header and main-loop source.
+- [ ] Compile integrated PS4 target with OpenOrbis.
 - [ ] Confirm firmware 14.05 launch and 27B memory feasibility.
 
 ## Phase 1 — Workspace core
 - [x] Portable C/C++ workspace path sandbox, directory listing, and bounded text reads.
+- [x] Conflict-checked atomic text replacement with private backup.
 - [ ] Workspace root picker and configurable root.
 - [ ] Text encoding and line-ending preservation.
 - [ ] File-format registry and binary detection.
 - [ ] Staged create/update/delete proposals.
-- [ ] Hashes, backups, operation journal, and rollback.
+- [ ] Operation journal, backup browsing, and rollback.
 
 ## Phase 2 — Garlic 27B integration
 - [x] Define restricted OpenAI-compatible tool catalog.
@@ -27,7 +29,9 @@
 - [x] Native explorer screen using Garlic's existing renderer.
 - [x] DualShock 4 navigation and empty-file creation.
 - [x] Bounded text-file preview.
-- [ ] Editable text buffer, tabs, undo/redo, and search.
+- [x] Single-file text editor using Garlic's keyboard.
+- [x] Atomic save with backup and stale-source conflict check.
+- [ ] Tabs, undo/redo, and search.
 - [ ] AI task composer and selected-file context.
 - [ ] Diff review with per-file accept/reject.
 - [ ] History, rollback, and export screens.
