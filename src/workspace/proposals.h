@@ -66,6 +66,14 @@ int wb_proposals_render_diff(
     const WbProposalStore* store, uint32_t proposal_id,
     char* output, size_t output_capacity, size_t* output_length);
 
+/* Apply one explicitly approved update proposal after byte-for-byte stale-source validation.
+ * On success, writes a backup path; the proposal remains pending for audit/retry handling.
+ * Create proposals are intentionally not applicable through this API yet.
+ */
+WbProposalResult wb_proposals_apply_update(
+    const WbProposalStore* store, const WbWorkspace* workspace,
+    uint32_t proposal_id, char* backup_relative, size_t backup_capacity);
+
 /* Stable non-cryptographic fingerprints for stale-proposal detection and UI display. */
 uint64_t wb_proposals_hash64(const char* bytes, size_t length);
 
