@@ -22,7 +22,9 @@
               "maximum": 200
             }
           },
-          "required": ["directory"],
+          "required": [
+            "directory"
+          ],
           "additionalProperties": false
         }
       }
@@ -31,7 +33,7 @@
       "type": "function",
       "function": {
         "name": "read_workspace_file",
-        "description": "Read a bounded text excerpt from a file inside the selected workspace. Never use this for raw binary files. Use offset/length or line ranges for large files.",
+        "description": "Read a bounded text file inside the selected workspace. Never use this for raw binary files. The first implementation reads whole files up to max_bytes; oversized files are rejected.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -39,21 +41,15 @@
               "type": "string",
               "description": "Workspace-relative file path."
             },
-            "start_line": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "end_line": {
-              "type": "integer",
-              "minimum": 1
-            },
             "max_bytes": {
               "type": "integer",
               "minimum": 1,
               "maximum": 65536
             }
           },
-          "required": ["path"],
+          "required": [
+            "path"
+          ],
           "additionalProperties": false
         }
       }
@@ -75,17 +71,19 @@
               "type": "string",
               "description": "Optional workspace-relative directory; empty string means the workspace root."
             },
-            "file_glob": {
-              "type": "string",
-              "description": "Optional simple extension or glob filter."
-            },
             "max_matches": {
               "type": "integer",
               "minimum": 1,
               "maximum": 100
+            },
+            "extension": {
+              "type": "string",
+              "description": "Optional exact file extension filter, including the leading dot (for example .cpp or .md)."
             }
           },
-          "required": ["query"],
+          "required": [
+            "query"
+          ],
           "additionalProperties": false
         }
       }
@@ -111,7 +109,11 @@
               "maxLength": 1000
             }
           },
-          "required": ["path", "content", "reason"],
+          "required": [
+            "path",
+            "content",
+            "reason"
+          ],
           "additionalProperties": false
         }
       }
@@ -137,7 +139,11 @@
               "maxLength": 1000
             }
           },
-          "required": ["path", "content", "reason"],
+          "required": [
+            "path",
+            "content",
+            "reason"
+          ],
           "additionalProperties": false
         }
       }
@@ -159,7 +165,10 @@
               "maxLength": 1000
             }
           },
-          "required": ["path", "reason"],
+          "required": [
+            "path",
+            "reason"
+          ],
           "additionalProperties": false
         }
       }
