@@ -49,3 +49,25 @@ This document follows the API section of the pinned upstream README at commit `6
 The model is not a privileged process. Tool execution is an application feature with strict allowlisting. It must never expose shell execution, arbitrary process execution, absolute-path reads, symlink traversal, or system/title/save-data paths.
 
 The API is network-accessible while enabled. For the final integrated application, prefer an in-process tool dispatcher over a network loopback client if the upstream app architecture permits it. If a network API client is used during development, require an API key and keep it on a trusted local network.
+
+## Workbench UI integration constraints
+
+The pinned Garlic main loop takes queued API jobs before it dispatches the current frame's controller input. The Workbench overlay is therefore able to keep the API queue serviced while its screen is open; it must not add an early return before the existing `api_take()` block.
+
+The next integration layer should be a dedicated Workbench agent worker:
+
+1. The Workbench prompt/editor owns the user task and selected workspace.
+2. A worker thread sends a non-streaming `/v1/chat/completions` request with `parallel_tool_calls: false`. It must never block the main UI thread.
+3. The existing Garlic main loop services the request through its normal API queue and keeps the already-loaded model as the sole inference owner.
+4. The worker parses the response. For each returned call, it validates the call ID/name/JSON arguments and invokes `wb_tools_dispatch()`.
+5. It appends the assistant `tool_calls` message and matching `role: "tool"` result messages, then submits the next turn. Stop after a small fixed number of tool rounds (initially 8), on cancellation, or on an API error.
+6. Once the model returns a final answer, the worker posts the result and pending proposal IDs back to the Workbench UI. Apply/Discard stays on the UI thread and is never an AI tool.
+
+Security and rendering requirements:
+
+- Prefer a loopback-only Garlic API listener for this internal client. If the listener remains LAN-accessible, require a configured Bearer key and do not silently enable an unauthenticated network API.
+- Do not connect to `127.0.0.1:8080` synchronously from Garlic's model/main thread. The request must originate from a separate worker so the main loop remains free to consume the queued API job.
+- `api_job()` currently uses Garlic's chat renderer while it generates. Before exposing it through Workbench, make its progress/end callbacks render the Workbench screen when that mode is active; do not let the chat renderer replace the explorer or diff review.
+- Keep the API response non-streaming for the first implementation. Streaming and partial-call cancellation can follow after the request/response state machine is tested.
+- Preserve the API's 1 MiB request limit, cap conversation history and tool rounds, and reserve completion tokens from the model's reported context length.
+- A worker cancellation must close its socket and leave already-staged proposals available for explicit review; it must never auto-apply or auto-discard them.
