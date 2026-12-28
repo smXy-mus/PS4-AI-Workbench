@@ -50,6 +50,10 @@ if(BUILD_TESTING)
     target_link_libraries(workbench_agent_execution_tests PRIVATE workbench_core)
     add_test(NAME workbench_agent_execution_tests COMMAND workbench_agent_execution_tests)
 
+    add_executable(workbench_agent_session_tests tests/workbench_agent_session_tests.c)
+    target_link_libraries(workbench_agent_session_tests PRIVATE workbench_core)
+    add_test(NAME workbench_agent_session_tests COMMAND workbench_agent_session_tests)
+
     add_executable(ui_mouse_hit_test tests/ui_mouse_hit_test.c)
     add_test(NAME ui_mouse_hit_test COMMAND ui_mouse_hit_test)
 
