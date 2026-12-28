@@ -4,6 +4,7 @@
 #include "ui.h"
 #include "workbench_input_ps4.h"
 
+#include <ctype.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +27,7 @@ static char original[WB_UI_TEXT];
 static char opened_path[WB_PATH_MAX];
 static char note[640];
 static char save_toast[160];
+static char filter_text[96];
 static char undo_text[WB_UI_TEXT];
 static char redo_text[WB_UI_TEXT];
 static size_t original_length;
@@ -77,9 +79,22 @@ static void draw_mouse_cursor(void) {
     }
 }
 
+static int path_matches_filter(const char *path) {
+    size_t qlen = strlen(filter_text);
+    if (!qlen) return 1;
+    for (const char *p = path; *p; ++p) {
+        size_t i = 0;
+        while (i < qlen && p[i] &&
+               tolower((unsigned char)p[i]) == tolower((unsigned char)filter_text[i])) ++i;
+        if (i == qlen) return 1;
+    }
+    return 0;
+}
+
 static int collect_entry(const WbEntry *entry, void *unused) {
     (void)unused;
     if (entry->is_directory && !strcmp(entry->path, ".wb-backups")) return 1;
+    if (!path_matches_filter(entry->path)) return 1;
     if (entry_count >= WB_UI_ENTRIES) return 0;
     entries[entry_count++] = *entry;
     return 1;
@@ -127,6 +142,31 @@ void wb_app_toggle(void) {
 
 int wb_app_active(void) { return active; }
 
+static void open_file_path(const char *path) {
+    size_t n = 0;
+    preview_editable = wb_workspace_read_text(&workspace, path, preview, sizeof(preview), &n);
+    if (!preview_editable) {
+        snprintf(preview, sizeof(preview), "This file is binary, too large, or cannot be read.");
+        original_length = 0;
+        opened_path[0] = '\0';
+    } else {
+        memcpy(original, preview, n + 1);
+        original_length = n;
+        snprintf(opened_path, sizeof(opened_path), "%s", path);
+    }
+    snprintf(note, sizeof(note), "%s\n\n%.500s%s", path, preview,
+             n > 500 ? "\n\n[Preview truncated]" : "");
+    undo_valid = 0;
+    redo_valid = 0;
+    in_preview = 1;
+}
+
+static int ignore_entry(const WbEntry *entry, void *unused) {
+    (void)entry;
+    (void)unused;
+    return 0;
+}
+
 static void open_selected(void) {
     if (selected < 0 || selected >= (int)entry_count) return;
     WbEntry *e = &entries[selected];
@@ -139,22 +179,42 @@ static void open_selected(void) {
         refresh();
         return;
     }
-    size_t n = 0;
-    preview_editable = wb_workspace_read_text(&workspace, e->path, preview, sizeof(preview), &n);
-    if (!preview_editable) {
-        snprintf(preview, sizeof(preview), "This file is binary, too large, or cannot be read.");
-        original_length = 0;
-        opened_path[0] = '\0';
-    } else {
-        memcpy(original, preview, n + 1);
-        original_length = n;
-        snprintf(opened_path, sizeof(opened_path), "%s", e->path);
+    open_file_path(e->path);
+}
+
+static void search_current_folder(WbKeyboardFn keyboard) {
+    char query[sizeof(filter_text)];
+    if (!keyboard) return;
+    snprintf(query, sizeof(query), "%s", filter_text);
+    if (!keyboard(query, (int)sizeof(query) - 1, 0)) return;
+    query[sizeof(query) - 1] = '\0';
+    snprintf(filter_text, sizeof(filter_text), "%s", query);
+    selected = 0;
+    first_visible = 0;
+    refresh();
+    toast = filter_text[0] ? "Folder filter applied · Ctrl+F clears or changes it" : "Folder filter cleared";
+}
+
+static void quick_open_path(WbKeyboardFn keyboard) {
+    char path[WB_PATH_MAX] = {0};
+    if (!keyboard || !keyboard(path, (int)sizeof(path) - 1, 0)) return;
+    path[sizeof(path) - 1] = '\0';
+    if (!path[0] || !wb_workspace_contains_existing(&workspace, path)) {
+        toast = "Path not found inside workspace";
+        return;
     }
-    snprintf(note, sizeof(note), "%s\n\n%.500s%s", e->path, preview,
-             n > 500 ? "\n\n[Preview truncated]" : "");
-    undo_valid = 0;
-    redo_valid = 0;
-    in_preview = 1;
+    if (wb_workspace_list(&workspace, path, 1, ignore_entry, NULL) >= 0) {
+        if (snprintf(cwd, sizeof(cwd), "%s", path) >= (int)sizeof(cwd)) {
+            toast = "Folder path is too long";
+            return;
+        }
+        filter_text[0] = '\0';
+        selected = 0;
+        first_visible = 0;
+        refresh();
+        return;
+    }
+    open_file_path(path);
 }
 
 static int apply_editor_snapshot(const char *target, size_t target_length) {
@@ -337,8 +397,8 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
     }
     if (pressed & (0x00000002u | WB_INPUT_CIRCLE | WB_INPUT_LEFT)) { go_parent(); return; } /* Circle / Escape / Left */
     if (pressed & 0x00000004u) { active = 0; return; }  /* Triangle */
-    if (pressed & WB_INPUT_CTRL_F) { toast = "Search is not implemented yet"; return; }
-    if (pressed & WB_INPUT_CTRL_P) { toast = "Quick open is not implemented yet"; return; }
+    if (pressed & WB_INPUT_CTRL_F) { search_current_folder(keyboard); return; }
+    if (pressed & WB_INPUT_CTRL_P) { quick_open_path(keyboard); return; }
     if (pressed & WB_INPUT_CTRL_S) { toast = "No pending changes to save"; return; }
     if (pressed & (0x00000010u | WB_INPUT_UP)) { if (selected > 0) --selected; refresh(); return; } /* Up */
     if (pressed & (0x00000020u | WB_INPUT_DOWN)) { if (selected + 1 < (int)entry_count) ++selected; refresh(); return; } /* Down */
@@ -370,8 +430,9 @@ void wb_app_draw(void) {
         rows[shown].kind = entries[i].is_directory ? SR_PAGE : SR_ACTION;
         rows[shown].on = 0;
     }
-    char path[WB_PATH_MAX + 32];
-    snprintf(path, sizeof(path), "Workbench  /  %s", cwd[0] ? cwd : "root");
+    char path[WB_PATH_MAX + 128];
+    snprintf(path, sizeof(path), "Workbench  /  %s%s%s", cwd[0] ? cwd : "root",
+             filter_text[0] ? "  ·  Filter: " : "", filter_text);
     char hint[160];
     if (!entry_count) snprintf(hint, sizeof(hint), "Empty folder  ·  □ Create file  ·  O Back  ·  △ Close");
     else snprintf(hint, sizeof(hint), "%u-%u of %u  ·  X Open  ·  □ New  ·  click select · double-click open · wheel scroll · right-click back",
