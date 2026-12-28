@@ -200,3 +200,16 @@ WbProposalResult wb_proposals_apply_update(
         return WB_PROPOSAL_IO_ERROR;
     return WB_PROPOSAL_OK;
 }
+
+
+WbProposalResult wb_proposals_apply_create(
+    const WbProposalStore* store, const WbWorkspace* workspace,
+    uint32_t proposal_id) {
+    const WbProposal* proposal = wb_proposals_get(store, proposal_id);
+    if (!proposal || !workspace || proposal->kind != WB_PROPOSAL_CREATE ||
+        proposal->original_content != NULL) return WB_PROPOSAL_INVALID;
+    if (!wb_workspace_create_text(workspace, proposal->path,
+            proposal->proposed_content, proposal->proposed_length))
+        return WB_PROPOSAL_IO_ERROR;
+    return WB_PROPOSAL_OK;
+}
