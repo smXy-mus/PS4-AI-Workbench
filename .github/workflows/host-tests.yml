@@ -21,6 +21,8 @@ jobs:
           python3 scripts/patch_garlic_main.py
           python3 scripts/patch_garlic_main.py
           grep -q 'wb_app_handle(wb_buttons, keyboard)' vendor/garlic-llm/chat/main.c
+          grep -q 'workbench_mouse_ps4.c' vendor/garlic-llm/chat/main.c
+          grep -q 'workbench_ui_mouse.inc' vendor/garlic-llm/chat/ui.c
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWORKBENCH_GARLIC_UI_DIR="$GITHUB_WORKSPACE/vendor/garlic-llm/chat"
       - name: Build
