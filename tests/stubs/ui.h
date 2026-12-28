@@ -1,6 +1,11 @@
 #ifndef WORKBENCH_TEST_UI_H
 #define WORKBENCH_TEST_UI_H
 
+#include <stdint.h>
+#define SCREEN_W 1920
+#define SCREEN_H 1080
+extern uint32_t *back;
+
 typedef enum { SR_PAGE, SR_CHOICE, SR_SWITCH, SR_ACTION, SR_INFO } WorkbenchRowKind;
 typedef struct {
     const char *label;
