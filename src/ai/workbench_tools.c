@@ -281,14 +281,13 @@ static int search_cb(const WbEntry *entry, void *opaque) {
         if (!buffer) return 0;
         if (!wb_workspace_read_text(ctx->workspace, entry->path, buffer, WB_TOOL_SEARCH_FILE_MAX + 1u, &length)) { free(buffer); return 1; }
         while (pos < length && ctx->count < ctx->limit) {
-            size_t end = pos, line = 1;
+            size_t end = pos;
             while (end < length && buffer[end] != '\n') ++end;
             if (contains_bytes(buffer + pos, end - pos, ctx->query, ctx->query_n)) {
-                for (k = 0; k < pos; ++k) if (buffer[k] == '\n') ++line;
                 if (!ctx->first) writer_str(ctx->writer, ",");
                 ctx->first = 0;
                 writer_str(ctx->writer, "{\"path\":"); writer_json(ctx->writer, entry->path, strlen(entry->path));
-                writer_str(ctx->writer, ",\"line\":"); { char b[24]; snprintf(b, sizeof(b), "%lu", (unsigned long)line); writer_str(ctx->writer, b); }
+                writer_str(ctx->writer, ",\"line\":"); { char b[24]; snprintf(b, sizeof(b), "%lu", (unsigned long)line_number); writer_str(ctx->writer, b); }
                 writer_str(ctx->writer, ",\"text\":"); writer_json(ctx->writer, buffer + pos, end - pos);
                 writer_str(ctx->writer, "}"); ++ctx->count;
             }
