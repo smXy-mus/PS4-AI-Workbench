@@ -92,3 +92,8 @@ See [Garlic 27B integration](GARLIC_27B_INTEGRATION.md).
 The upstream Garlic source and build process are the baseline for the integrated app. Preserve upstream GPL-3.0 notices and document local modifications. First add portable Workbench modules and host-side tests; then integrate the PS4 UI and platform code using the upstream OpenOrbis toolchain.
 
 Do not claim a working PKG until a reproducible build succeeds and the result launches on the target hardware. Firmware 14.05 remains unverified until tested.
+
+
+## Garlic translation units
+
+Garlic's `build_chat.py` compiles every `chat/*.c` file separately. Workbench C sources are copied into that directory and must remain separate translation units; `patch_garlic_main.py` includes only `workbench_app.h` from `main.c`. It deliberately strips any legacy `.c` include lines to prevent duplicate symbol definitions at link time. The keyboard, mouse, workspace, protocol, session, and UI implementations are compiled by the normal source glob.
