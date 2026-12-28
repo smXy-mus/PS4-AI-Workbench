@@ -6,24 +6,20 @@ main = Path(__file__).resolve().parents[1] / "vendor" / "garlic-llm" / "chat" / 
 text = main.read_text(encoding="utf-8")
 
 include = '#include "workbench_app.h"'
-input_include = '#include "workbench_input_ps4.c"' 
-mouse_include = '#include "workbench_mouse_ps4.c"'
-session_include = '#include "workbench_agent_session.c"'
+# build_chat.py compiles every chat/*.c as its own translation unit. Including
+# these .c files from main.c would compile their exported symbols twice.
+for source_include in (
+    '#include "workbench_input_ps4.c"',
+    '#include "workbench_mouse_ps4.c"',
+    '#include "workbench_agent_session.c"',
+):
+    text = text.replace(source_include + "\n", "")
+    text = text.replace(source_include, "")
 if include not in text:
     anchor = '#include "ui.h"'
     if text.count(anchor) != 1:
         raise SystemExit("Cannot safely locate Garlic ui.h include")
-    text = text.replace(anchor, anchor + "\n" + include + "\n" + input_include, 1)
-
-if mouse_include not in text:
-    if text.count(input_include) != 1:
-        raise SystemExit("Cannot safely locate Workbench keyboard adapter include")
-    text = text.replace(input_include, input_include + "\n" + mouse_include, 1)
-
-if session_include not in text:
-    if text.count(mouse_include) != 1:
-        raise SystemExit("Cannot safely locate Workbench mouse adapter include")
-    text = text.replace(mouse_include, mouse_include + "\n" + session_include, 1)
+    text = text.replace(anchor, anchor + "\n" + include, 1)
 
 anchor = """        uint32_t pressed = buttons & ~prev;
         prev = buttons;
