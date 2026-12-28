@@ -80,8 +80,10 @@ static void draw_mouse_cursor(void) {
 }
 
 static int path_matches_filter(const char *path) {
+    const char *name = strrchr(path, '/');
     size_t qlen = strlen(filter_text);
     if (!qlen) return 1;
+    if (name) path = name + 1;
     for (const char *p = path; *p; ++p) {
         size_t i = 0;
         while (i < qlen && p[i] &&
