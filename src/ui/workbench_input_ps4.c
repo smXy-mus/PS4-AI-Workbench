@@ -63,6 +63,7 @@ unsigned wb_ps4_keyboard_poll(void) {
                 case 19: pressed |= WB_INPUT_CTRL_P; break; /* P */
                 case 29: pressed |= WB_INPUT_CTRL_Z; break; /* Z */
                 case 28: pressed |= WB_INPUT_CTRL_Y; break; /* Y */
+                case 21: pressed |= WB_INPUT_CTRL_R; break; /* R */
                 default: break;
             }
         }
