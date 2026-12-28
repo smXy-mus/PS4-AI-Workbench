@@ -189,7 +189,11 @@ static void review_apply(void) {
         result = wb_proposals_apply_update(wb_app_proposals(), &workspace, p->id, backup, sizeof(backup));
     else result = wb_proposals_apply_create(wb_app_proposals(), &workspace, p->id);
     review_confirm_armed = 0;
-    toast = result == WB_PROPOSAL_OK ? "Applied; proposal retained for review" : "Apply failed; check file and path";
+    if (result == WB_PROPOSAL_OK) {
+        (void)wb_proposals_discard(wb_app_proposals(), p->id);
+        if (review_selected >= proposal_count()) review_selected = proposal_count() ? proposal_count() - 1 : 0;
+        toast = "Applied successfully";
+    } else toast = "Apply failed; check file and path";
 }
 
 static void review_discard(void) {
@@ -414,6 +418,18 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         if (mouse_y < 0) mouse_y = 0;
         if (mouse_x >= SCREEN_W) mouse_x = SCREEN_W - 1;
         if (mouse_y >= SCREEN_H) mouse_y = SCREEN_H - 1;
+        if (in_review && mouse.wheel) {
+            int count = proposal_count();
+            if (count) {
+                int steps = mouse.wheel > 0 ? mouse.wheel : -mouse.wheel;
+                while (steps-- > 0) {
+                    review_selected += mouse.wheel > 0 ? -1 : 1;
+                    if (review_selected < 0) review_selected = 0;
+                    if (review_selected >= count) review_selected = count - 1;
+                }
+                review_confirm_armed = 0;
+            }
+        }
         if (!in_preview && !in_review && mouse.wheel) {
             int steps = mouse.wheel > 0 ? mouse.wheel : -mouse.wheel;
             while (steps-- > 0) {
