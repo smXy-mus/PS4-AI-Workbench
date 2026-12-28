@@ -60,3 +60,4 @@ Garlic application code is GPL-3.0. Any distributed derivative must comply with 
 - [Input and UX](docs/INPUT_UX.md)
 - [Safety model](docs/SAFETY.md)
 - [Roadmap](docs/ROADMAP.md)
+- [Beta package build](docs/BUILD_BETA.md)
