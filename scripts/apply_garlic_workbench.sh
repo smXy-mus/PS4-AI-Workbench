@@ -9,21 +9,28 @@ if [[ ! -f "$UPSTREAM/build_chat.py" || ! -d "$CHAT" ]]; then
   exit 2
 fi
 
-for name in workspace_c.h workspace_c.c; do
-  src="$ROOT/src/workspace/$name"
-  dst="$CHAT/$name"
+copy_overlay() {
+  local src="$1" dst="$2"
   if [[ -e "$dst" ]] && ! cmp -s "$src" "$dst"; then
     echo "Refusing to overwrite a different upstream file: $dst" >&2
     exit 3
   fi
   cp "$src" "$dst"
-done
+}
 
-printf '%s\n' "PS4 AI Workbench overlay: C99 sandboxed workspace filesystem" \
+copy_overlay "$ROOT/src/workspace/workspace_c.h" "$CHAT/workspace_c.h"
+copy_overlay "$ROOT/src/workspace/workspace_c.c" "$CHAT/workspace_c.c"
+copy_overlay "$ROOT/src/ui/workbench_app.h" "$CHAT/workbench_app.h"
+copy_overlay "$ROOT/src/ui/workbench_app.c" "$CHAT/workbench_app.c"
+
+python3 "$ROOT/scripts/patch_garlic_main.py"
+
+printf '%s\n' "PS4 AI Workbench overlay: workspace filesystem + native explorer UI" \
   "Workbench source revision: $(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)" \
   "Garlic base revision: $(git -C "$UPSTREAM" rev-parse HEAD)" > "$CHAT/WORKBENCH_OVERLAY.txt"
 
-echo "Workbench filesystem module copied into Garlic chat/."
-echo "build_chat.py includes chat/*.c automatically; build the 27B target with:"
-echo "  cd vendor/garlic-llm && python build_chat.py --27b"
-echo "This module is compiled into the app but is not yet connected to the UI or model tool dispatcher."
+echo "Workbench filesystem and explorer UI copied into Garlic chat/."
+echo "Open the explorer with OPTIONS + TRIANGLE; close it with TRIANGLE."
+echo "Browse folders with Up/Down, X opens, Circle goes back, Square creates an empty file."
+echo "Build the 27B target with: cd vendor/garlic-llm && python build_chat.py --27b"
+echo "AI tool dispatch, text editing, diff approval, and rollback are still not implemented."
