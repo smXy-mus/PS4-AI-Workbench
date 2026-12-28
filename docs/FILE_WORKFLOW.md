@@ -62,7 +62,7 @@ The proposal review foundation now includes a display-only unified-style line di
 - It rejects embedded NUL bytes, excessive line counts, and insufficient output capacity.
 - The output is for review only; it is not parsed or applied as a patch.
 
-The diff renderer is host-tested. It is not yet connected to the PS4 overlay. The next integration step is a proposal list/detail screen that renders this output and keeps Apply/Reject actions disabled until apply-time path and source-hash checks are implemented.
+The proposal store now exposes `wb_proposals_render_diff()` so the review layer can render the captured before/after text by proposal ID without re-reading mutable source files. Diff labels reject CR/LF injection. The renderer and proposal-to-diff adapter are host-tested. They are not yet connected to the PS4 overlay. The next integration step is a proposal list/detail screen that renders this output and keeps Apply/Reject actions disabled until apply-time path and source-hash checks are implemented.
 
 ## Initial limits
 
