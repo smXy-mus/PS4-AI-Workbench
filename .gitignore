@@ -7,6 +7,20 @@ dist/
 *.o
 *.a
 
+# Locally bootstrapped upstream source (pinned by scripts)
+vendor/garlic-llm/
+
+# Model weights and converted model data
+models/
+*.bin
+*.gguf
+*.safetensors
+
+# Toolchains and local SDKs
+toolchain/
+OpenOrbis/
+zig/
+
 # IDE / editor
 .vscode/
 .idea/
