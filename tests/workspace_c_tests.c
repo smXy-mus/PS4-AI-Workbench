@@ -32,8 +32,8 @@ int main(void) {
     char temp[] = "/tmp/wbfs-test-XXXXXX";
     char outside[] = "/tmp/wbfs-outside-XXXXXX";
     char file[1024], sub[1024], binary[1024], link[1024], escaped[1024];
-    char buffer[256];
-    size_t length = 0;
+    char buffer[256], backup_buffer[256], backup_rel[256], backup_path[1024];
+    size_t length = 0, backup_length = 0;
     WbWorkspace ws;
 
     assert(mkdtemp(temp));
@@ -63,12 +63,26 @@ int main(void) {
     assert(!wb_workspace_resolve_new(&ws, "../new.txt", buffer, sizeof(buffer)));
     assert(!wb_workspace_resolve_new(&ws, "readme.txt", buffer, sizeof(buffer)));
 
+    assert(wb_workspace_replace_text(&ws, "readme.txt", "alpha\\nbeta\\n", 11,
+                                     "changed\\n", 8, backup_rel, sizeof(backup_rel)));
+    assert(!strcmp(backup_rel, ".wb-backups/wb-XXXXXX") == 0);
+    assert(wb_workspace_read_text(&ws, "readme.txt", buffer, sizeof(buffer), &length));
+    assert(length == 8 && !strcmp(buffer, "changed\\n"));
+    assert(wb_workspace_read_text(&ws, backup_rel, backup_buffer, sizeof(backup_buffer), &backup_length));
+    assert(backup_length == 11 && !strcmp(backup_buffer, "alpha\\nbeta\\n"));
+    assert(!wb_workspace_replace_text(&ws, "readme.txt", "alpha\\nbeta\\n", 11,
+                                      "lost update\\n", 12, backup_rel, sizeof(backup_rel)));
+
     seen = 0;
     assert(wb_workspace_list(&ws, "", 50, count_entry, NULL) >= 3);
     assert(seen >= 3);
 
     unlink(link);
     unlink(file);
+    snprintf(backup_path, sizeof(backup_path), "%s/%s", temp, backup_rel);
+    unlink(backup_path);
+    snprintf(backup_path, sizeof(backup_path), "%s/.wb-backups", temp);
+    rmdir(backup_path);
     unlink(binary);
     unlink(escaped);
     rmdir(sub);
