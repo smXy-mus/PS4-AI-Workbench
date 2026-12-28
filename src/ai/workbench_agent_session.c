@@ -27,9 +27,10 @@ WbAgentSessionResult wb_agent_session_run(const WbAgentSessionConfig *c,
     next_messages = (char *)malloc(WB_AGENT_SESSION_JSON_MAX);
     request = (char *)malloc(WB_AGENT_SESSION_JSON_MAX);
     response = (char *)malloc(WB_AGENT_SESSION_JSON_MAX);
-    assistant = (char *)malloc(WB_AGENT_CONTENT_MAX + WB_AGENT_TOOL_ID_MAX +
-                                WB_AGENT_TOOL_NAME_MAX + WB_AGENT_ARGUMENTS_MAX + 512u);
-    tool = (char *)malloc(WB_AGENT_TOOL_RESULT_MAX + WB_AGENT_TOOL_ID_MAX + 256u);
+    /* JSON string escaping can expand arbitrary UTF-8/control-heavy arguments
+     * and tool results. Give both serialized messages the full protocol cap. */
+    assistant = (char *)malloc(WB_AGENT_SESSION_JSON_MAX);
+    tool = (char *)malloc(WB_AGENT_SESSION_JSON_MAX);
     if (!messages || !next_messages || !request || !response || !assistant || !tool)
         goto cleanup;
 
@@ -71,9 +72,8 @@ WbAgentSessionResult wb_agent_session_run(const WbAgentSessionConfig *c,
         assistant[0] = '\0';
         tool[0] = '\0';
         if (!c->dispatch(c->context, &reply, assistant,
-                         WB_AGENT_CONTENT_MAX + WB_AGENT_TOOL_ID_MAX +
-                         WB_AGENT_TOOL_NAME_MAX + WB_AGENT_ARGUMENTS_MAX + 512u,
-                         tool, WB_AGENT_TOOL_RESULT_MAX + WB_AGENT_TOOL_ID_MAX + 256u)) {
+                         WB_AGENT_SESSION_JSON_MAX,
+                         tool, WB_AGENT_SESSION_JSON_MAX)) {
             result = WB_AGENT_SESSION_TOOL_ERROR;
             goto cleanup;
         }
