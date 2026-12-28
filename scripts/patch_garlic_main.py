@@ -64,7 +64,7 @@ ui_include = '#include "workbench_ui_mouse.inc"'
 if ui_include not in ui_text:
     if ui_text.count(ui_anchor) != 1:
         raise SystemExit("Cannot safely locate Garlic settings UI include")
-    ui_text = ui_text.replace(ui_anchor, ui_anchor + "\\n" + ui_include, 1)
+    ui_text = ui_text.replace(ui_anchor, ui_anchor + "\n" + ui_include, 1)
     ui.write_text(ui_text, encoding="utf-8")
 
 print("Garlic main loop routes input to Workbench; UI row hit-testing is installed.")
