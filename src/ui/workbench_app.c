@@ -242,6 +242,38 @@ static void create_empty(WbKeyboardFn keyboard) {
     refresh();
 }
 
+static void edit_current_file(WbKeyboardFn keyboard) {
+    if (preview_editable && keyboard) {
+            char edited[WB_UI_TEXT];
+            char backup[128];
+            size_t edited_length;
+            memcpy(edited, preview, strlen(preview) + 1);
+            if (keyboard(edited, (int)sizeof(edited), 1)) {
+                edited[sizeof(edited) - 1] = '\0';
+                edited_length = strlen(edited);
+                if (edited_length == original_length &&
+                    memcmp(edited, original, original_length) == 0) {
+                    toast = "No changes";
+                } else if (wb_workspace_replace_text(&workspace, opened_path,
+                               original, original_length, edited, edited_length,
+                               backup, sizeof(backup))) {
+                    memcpy(undo_text, original, original_length + 1);
+                    undo_length = original_length;
+                    undo_valid = 1;
+                    redo_valid = 0;
+                    memcpy(preview, edited, edited_length + 1);
+                    memcpy(original, edited, edited_length + 1);
+                    original_length = edited_length;
+                    snprintf(save_toast, sizeof(save_toast), "Saved · backup: %s", backup);
+                    toast = save_toast;
+                    snprintf(note, sizeof(note), "%s\n\n%.500s%s", opened_path, preview,
+                             edited_length > 500 ? "\n\n[Preview truncated]" : "");
+                } else {
+                    toast = "Save blocked: file changed or backup/write failed";
+                }
+            }
+    }
+
 void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
     WbMouseState mouse;
     if (!active) return;
@@ -282,6 +314,15 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
                 }
             }
         }
+        if (in_preview && (mouse.pressed & 1u)) {
+            if (last_mouse_click_row == -2 && mouse_frame - last_mouse_click_frame <= 25)
+                edit_current_file(keyboard);
+            else {
+                last_mouse_click_row = -2;
+                last_mouse_click_frame = mouse_frame;
+            }
+        }
+        if (in_preview && (mouse.pressed & 2u)) { in_preview = 0; preview_editable = 0; }
         if (!in_preview && (mouse.pressed & 2u)) go_parent();
     }
     if (in_preview) {
@@ -289,36 +330,8 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         else if (pressed & 0x00000004u) { active = 0; preview_editable = 0; } /* Triangle */
         else if (pressed & (0x00000080u | WB_INPUT_CTRL_Z)) editor_undo(); /* L1 / Ctrl+Z */
         else if (pressed & (0x00000100u | WB_INPUT_CTRL_Y)) editor_redo(); /* R1 / Ctrl+Y */
-        else if ((pressed & 0x00000040u) && preview_editable && keyboard) { /* Square: edit/save */
-            char edited[WB_UI_TEXT];
-            char backup[128];
-            size_t edited_length;
-            memcpy(edited, preview, strlen(preview) + 1);
-            if (keyboard(edited, (int)sizeof(edited), 1)) {
-                edited[sizeof(edited) - 1] = '\0';
-                edited_length = strlen(edited);
-                if (edited_length == original_length &&
-                    memcmp(edited, original, original_length) == 0) {
-                    toast = "No changes";
-                } else if (wb_workspace_replace_text(&workspace, opened_path,
-                               original, original_length, edited, edited_length,
-                               backup, sizeof(backup))) {
-                    memcpy(undo_text, original, original_length + 1);
-                    undo_length = original_length;
-                    undo_valid = 1;
-                    redo_valid = 0;
-                    memcpy(preview, edited, edited_length + 1);
-                    memcpy(original, edited, edited_length + 1);
-                    original_length = edited_length;
-                    snprintf(save_toast, sizeof(save_toast), "Saved · backup: %s", backup);
-                    toast = save_toast;
-                    snprintf(note, sizeof(note), "%s\n\n%.500s%s", opened_path, preview,
-                             edited_length > 500 ? "\n\n[Preview truncated]" : "");
-                } else {
-                    toast = "Save blocked: file changed or backup/write failed";
-                }
-            }
-        }
+        else if (pressed & 0x00000040u) edit_current_file(keyboard); /* Square: edit/save */
+
         return;
     }
     if (pressed & (0x00000002u | WB_INPUT_CIRCLE | WB_INPUT_LEFT)) { go_parent(); return; } /* Circle / Escape / Left */
