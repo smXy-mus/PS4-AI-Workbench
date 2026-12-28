@@ -11,7 +11,7 @@ int main(void) {
         "\"finish_reason\":\"tool_calls\"}]}";
     WbAgentReply reply;
     char assistant[140000], result[140000];
-    char messages[12000], next_messages[16000], request[24000];
+    char messages[12000], next_messages[16000], request[24000], extracted_tools[4096];
 
     assert(wb_agent_parse_completion(response, strlen(response), &reply));
     assert(reply.has_tool_calls && reply.call_count == 1);
@@ -30,6 +30,12 @@ int main(void) {
     assert(strstr(result, "\\nnext") != NULL);
 
     assert(!wb_agent_parse_completion("{\"choices\":[]}", 14, &reply));
+
+
+    assert(wb_agent_extract_tools("{\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"read_workspace_file\"}}]}",
+                                  extracted_tools, sizeof(extracted_tools)));
+    assert(strstr(extracted_tools, "\"read_workspace_file\"") != NULL);
+    assert(!wb_agent_extract_tools("{\"functions\":[]}", extracted_tools, sizeof(extracted_tools)));
 
     assert(wb_agent_format_initial_messages("You are a careful file agent.", "Create a notes file.",
                                              messages, sizeof(messages)));
