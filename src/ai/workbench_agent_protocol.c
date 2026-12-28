@@ -1,0 +1,271 @@
+#include "workbench_agent_protocol.h"
+
+#include <stdio.h>
+#include <string.h>
+
+typedef struct { const char *p; size_t n, pos; } Json;
+typedef struct { size_t start, end; char type; } Value;
+
+static void ws(Json *j) {
+    while (j->pos < j->n && (j->p[j->pos] == ' ' || j->p[j->pos] == '\n' ||
+           j->p[j->pos] == '\r' || j->p[j->pos] == '\t')) ++j->pos;
+}
+
+static int hex4(Json *j, unsigned *out) {
+    unsigned v = 0;
+    for (int i = 0; i < 4; ++i) {
+        unsigned char c;
+        int d;
+        if (j->pos >= j->n) return 0;
+        c = (unsigned char)j->p[j->pos++];
+        if (c >= '0' && c <= '9') d = c - '0';
+        else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+        else return 0;
+        v = (v << 4) | (unsigned)d;
+    }
+    *out = v;
+    return 1;
+}
+
+static int utf8(char *out, size_t cap, size_t *used, unsigned cp) {
+    unsigned char b[4]; size_t n;
+    if (!cp) return 0;
+    if (cp <= 0x7f) b[0] = (unsigned char)cp, n = 1;
+    else if (cp <= 0x7ff) b[0] = 0xc0 | (cp >> 6), b[1] = 0x80 | (cp & 63), n = 2;
+    else if (cp <= 0xffff) b[0] = 0xe0 | (cp >> 12), b[1] = 0x80 | ((cp >> 6) & 63), b[2] = 0x80 | (cp & 63), n = 3;
+    else if (cp <= 0x10ffff) b[0] = 0xf0 | (cp >> 18), b[1] = 0x80 | ((cp >> 12) & 63), b[2] = 0x80 | ((cp >> 6) & 63), b[3] = 0x80 | (cp & 63), n = 4;
+    else return 0;
+    if (*used + n >= cap) return 0;
+    memcpy(out + *used, b, n); *used += n;
+    return 1;
+}
+
+static int string(Json *j, char *out, size_t cap, size_t *length) {
+    size_t used = 0;
+    if (j->pos >= j->n || j->p[j->pos++] != '"') return 0;
+    while (j->pos < j->n) {
+        unsigned char c = (unsigned char)j->p[j->pos++];
+        if (c == '"') {
+            if (out) out[used] = 0;
+            if (length) *length = used;
+            return 1;
+        }
+        if (c < 0x20) return 0;
+        if (c != '\\') {
+            if (out) { if (used + 1 >= cap) return 0; out[used] = (char)c; }
+            ++used;
+            continue;
+        }
+        if (j->pos >= j->n) return 0;
+        c = (unsigned char)j->p[j->pos++];
+        if (c == '"' || c == '\\' || c == '/') {
+            if (out) { if (used + 1 >= cap) return 0; out[used] = (char)c; }
+            ++used;
+        } else if (c == 'n' || c == 'r' || c == 't' || c == 'b' || c == 'f') {
+            char v = c == 'n' ? '\n' : c == 'r' ? '\r' : c == 't' ? '\t' : c == 'b' ? '\b' : '\f';
+            if (out) { if (used + 1 >= cap) return 0; out[used] = v; }
+            ++used;
+        } else if (c == 'u') {
+            unsigned cp, lo;
+            if (!hex4(j, &cp)) return 0;
+            if (cp >= 0xd800 && cp <= 0xdbff) {
+                if (j->n - j->pos < 2 || j->p[j->pos++] != '\\' || j->p[j->pos++] != 'u' ||
+                    !hex4(j, &lo) || lo < 0xdc00 || lo > 0xdfff) return 0;
+                cp = 0x10000 + ((cp - 0xd800) << 10) + (lo - 0xdc00);
+            } else if (cp >= 0xdc00 && cp <= 0xdfff) return 0;
+            if (out) { if (!utf8(out, cap, &used, cp)) return 0; }
+            else {
+                char tmp[5]; size_t z = 0;
+                if (!utf8(tmp, sizeof(tmp), &z, cp)) return 0;
+                used += z;
+            }
+        } else return 0;
+    }
+    return 0;
+}
+
+static int value(Json *j, Value *v, int depth) {
+    if (depth > 32) return 0;
+    ws(j);
+    if (j->pos >= j->n) return 0;
+    v->start = j->pos;
+    if (j->p[j->pos] == '"') {
+        v->type = 's';
+        if (!string(j, NULL, 0, NULL)) return 0;
+    } else if (j->p[j->pos] == '{') {
+        v->type = 'o'; ++j->pos; ws(j);
+        if (j->pos < j->n && j->p[j->pos] == '}') ++j->pos;
+        else for (;;) {
+            size_t key_n;
+            if (!string(j, NULL, 0, &key_n)) return 0;
+            ws(j); if (j->pos >= j->n || j->p[j->pos++] != ':') return 0;
+            Value child; if (!value(j, &child, depth + 1)) return 0;
+            ws(j); if (j->pos >= j->n) return 0;
+            if (j->p[j->pos] == '}') { ++j->pos; break; }
+            if (j->p[j->pos++] != ',') return 0;
+            ws(j);
+        }
+    } else if (j->p[j->pos] == '[') {
+        v->type = 'a'; ++j->pos; ws(j);
+        if (j->pos < j->n && j->p[j->pos] == ']') ++j->pos;
+        else for (;;) {
+            Value child; if (!value(j, &child, depth + 1)) return 0;
+            ws(j); if (j->pos >= j->n) return 0;
+            if (j->p[j->pos] == ']') { ++j->pos; break; }
+            if (j->p[j->pos++] != ',') return 0;
+            ws(j);
+        }
+    } else {
+        v->type = 'p';
+        while (j->pos < j->n && j->p[j->pos] != ',' && j->p[j->pos] != '}' &&
+               j->p[j->pos] != ']' && j->p[j->pos] != ' ' && j->p[j->pos] != '\n' &&
+               j->p[j->pos] != '\r' && j->p[j->pos] != '\t') ++j->pos;
+        if (j->pos == v->start) return 0;
+    }
+    v->end = j->pos;
+    return 1;
+}
+
+static int object_get(Json *j, Value object, const char *key, Value *out) {
+    Json q = *j;
+    size_t wanted = strlen(key);
+    if (object.type != 'o') return 0;
+    q.pos = object.start + 1;
+    while (q.pos < object.end) {
+        char name[128]; size_t n;
+        ws(&q);
+        if (q.pos < object.end && q.p[q.pos] == '}') break;
+        if (!string(&q, name, sizeof(name), &n)) return 0;
+        ws(&q); if (q.pos >= object.end || q.p[q.pos++] != ':') return 0;
+        Value v; if (!value(&q, &v, 0)) return 0;
+        if (n == wanted && !memcmp(name, key, n)) { *out = v; return 1; }
+        ws(&q);
+        if (q.pos < object.end && q.p[q.pos] == ',') ++q.pos;
+        else break;
+    }
+    return 0;
+}
+
+static int array_first(Json *j, Value array, Value *out) {
+    Json q = *j;
+    if (array.type != 'a') return 0;
+    q.pos = array.start + 1; ws(&q);
+    if (q.pos >= array.end || q.p[q.pos] == ']') return 0;
+    return value(&q, out, 0);
+}
+
+static int copy_string(Json *j, Value v, char *out, size_t cap, int allow_empty) {
+    Json q = *j; size_t n = 0;
+    if (v.type != 's') return 0;
+    q.pos = v.start;
+    if (!string(&q, out, cap, &n) || (!allow_empty && n == 0)) return 0;
+    return 1;
+}
+
+static int append_char(char *out, size_t cap, size_t *n, char c) {
+    if (*n + 1 >= cap) return 0;
+    out[(*n)++] = c; out[*n] = 0; return 1;
+}
+
+static int append_json_string(char *out, size_t cap, size_t *n, const char *s) {
+    if (!append_char(out, cap, n, '"')) return 0;
+    for (; *s; ++s) {
+        unsigned char c = (unsigned char)*s;
+        if (c == '"' || c == '\\') {
+            if (!append_char(out, cap, n, '\\') || !append_char(out, cap, n, (char)c)) return 0;
+        } else if (c == '\n' || c == '\r' || c == '\t') {
+            if (!append_char(out, cap, n, '\\') ||
+                !append_char(out, cap, n, c == '\n' ? 'n' : c == '\r' ? 'r' : 't')) return 0;
+        } else if (c < 0x20) {
+            char b[7]; int k = snprintf(b, sizeof(b), "\\u%04x", c);
+            if (k != 6 || cap - *n <= 6) return 0;
+            memcpy(out + *n, b, 6); *n += 6; out[*n] = 0;
+        } else if (!append_char(out, cap, n, (char)c)) return 0;
+    }
+    return append_char(out, cap, n, '"');
+}
+
+static int raw_value(char *out, size_t cap, size_t *n, const char *json, Value v) {
+    size_t len = v.end - v.start;
+    if (len >= cap - *n) return 0;
+    memcpy(out + *n, json + v.start, len); *n += len; out[*n] = 0;
+    return 1;
+}
+
+int wb_agent_parse_completion(const char *json, size_t length, WbAgentReply *reply) {
+    Json j; Value root, choices, choice, message, content, calls, call, fn, id, name, args;
+    if (!json || !reply || !length || length > WB_AGENT_RESPONSE_MAX) return 0;
+    memset(reply, 0, sizeof(*reply));
+    j.p = json; j.n = length; j.pos = 0;
+    if (!value(&j, &root, 0) || root.type != 'o') return 0;
+    ws(&j); if (j.pos != j.n || !object_get(&j, root, "choices", &choices) ||
+        !array_first(&j, choices, &choice) || choice.type != 'o' ||
+        !object_get(&j, choice, "message", &message) || message.type != 'o') return 0;
+    if (object_get(&j, message, "content", &content) && content.type == 's') {
+        if (!copy_string(&j, content, reply->content, sizeof(reply->content), 1)) return 0;
+    } else if (content.type != 'p' || memcmp(json + content.start, "null", content.end - content.start)) {
+        if (content.end != 0) return 0;
+    }
+    if (!object_get(&j, message, "tool_calls", &calls)) return 1;
+    if (calls.type != 'a' || !array_first(&j, calls, &call) || call.type != 'o') return 0;
+    if (!object_get(&j, call, "id", &id) || !copy_string(&j, id, reply->calls[0].id, sizeof(reply->calls[0].id), 1) ||
+        !object_get(&j, call, "function", &fn) || fn.type != 'o' ||
+        !object_get(&j, fn, "name", &name) || !copy_string(&j, name, reply->calls[0].name, sizeof(reply->calls[0].name), 0) ||
+        !object_get(&j, fn, "arguments", &args)) return 0;
+    if (args.type == 's') {
+        if (!copy_string(&j, args, reply->calls[0].arguments, sizeof(reply->calls[0].arguments), 1)) return 0;
+    } else if (args.type == 'o') {
+        size_t n = args.end - args.start;
+        if (n >= sizeof(reply->calls[0].arguments)) return 0;
+        memcpy(reply->calls[0].arguments, json + args.start, n);
+        reply->calls[0].arguments[n] = 0;
+    } else return 0;
+    reply->call_count = 1;
+    reply->has_tool_calls = 1;
+    return 1;
+}
+
+int wb_agent_format_assistant_calls(const WbAgentReply *reply, char *out, size_t capacity) {
+    size_t n = 0;
+    if (!reply || !out || !capacity || !reply->has_tool_calls || reply->call_count != 1) return 0;
+    out[0] = 0;
+    if (!append_char(out, capacity, &n, '{') ||
+        !append_json_string(out, capacity, &n, "role") || !append_char(out, capacity, &n, ':') ||
+        !append_json_string(out, capacity, &n, "assistant") ||
+        !append_char(out, capacity, &n, ',') || !append_json_string(out, capacity, &n, "content") ||
+        !append_char(out, capacity, &n, ':') || !append_char(out, capacity, &n, 'n') ||
+        !append_char(out, capacity, &n, 'u') || !append_char(out, capacity, &n, 'l') ||
+        !append_char(out, capacity, &n, 'l') || !append_char(out, capacity, &n, ',') ||
+        !append_json_string(out, capacity, &n, "tool_calls") || !append_char(out, capacity, &n, ':') ||
+        !append_char(out, capacity, &n, '[') || !append_char(out, capacity, &n, '{') ||
+        !append_json_string(out, capacity, &n, "id") || !append_char(out, capacity, &n, ':') ||
+        !append_json_string(out, capacity, &n, reply->calls[0].id) ||
+        !append_char(out, capacity, &n, ',') || !append_json_string(out, capacity, &n, "type") ||
+        !append_char(out, capacity, &n, ':') || !append_json_string(out, capacity, &n, "function") ||
+        !append_char(out, capacity, &n, ',') || !append_json_string(out, capacity, &n, "function") ||
+        !append_char(out, capacity, &n, ':') || !append_char(out, capacity, &n, '{') ||
+        !append_json_string(out, capacity, &n, "name") || !append_char(out, capacity, &n, ':') ||
+        !append_json_string(out, capacity, &n, reply->calls[0].name) ||
+        !append_char(out, capacity, &n, ',') || !append_json_string(out, capacity, &n, "arguments") ||
+        !append_char(out, capacity, &n, ':') ||
+        !append_json_string(out, capacity, &n, reply->calls[0].arguments) ||
+        !append_char(out, capacity, &n, '}') || !append_char(out, capacity, &n, '}') ||
+        !append_char(out, capacity, &n, ']') || !append_char(out, capacity, &n, '}')) return 0;
+    return 1;
+}
+
+int wb_agent_format_tool_result(const char *tool_call_id, const char *result_json,
+                                char *out, size_t capacity) {
+    size_t n = 0;
+    if (!tool_call_id || !tool_call_id[0] || !result_json || !out || !capacity) return 0;
+    out[0] = 0;
+    return append_char(out, capacity, &n, '{') &&
+           append_json_string(out, capacity, &n, "role") && append_char(out, capacity, &n, ':') &&
+           append_json_string(out, capacity, &n, "tool") &&
+           append_char(out, capacity, &n, ',') && append_json_string(out, capacity, &n, "tool_call_id") &&
+           append_char(out, capacity, &n, ':') && append_json_string(out, capacity, &n, tool_call_id) &&
+           append_char(out, capacity, &n, ',') && append_json_string(out, capacity, &n, "content") &&
+           append_char(out, capacity, &n, ':') && append_json_string(out, capacity, &n, result_json) &&
+           append_char(out, capacity, &n, '}');
+}
