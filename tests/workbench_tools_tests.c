@@ -1,3 +1,4 @@
+#define _XOPEN_SOURCE 700
 #include "workbench_tools.h"
 
 #include <assert.h>
