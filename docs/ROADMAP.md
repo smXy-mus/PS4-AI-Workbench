@@ -7,18 +7,19 @@
 - [x] Select Ternary Bonsai 2.5 27B as the primary model target.
 - [x] Document the Garlic API tool-call contract and file workflow.
 - [x] Pin Garlic 1.23 upstream revision and add reproducible checkout scripts.
-- [ ] Fetch the pinned source checkout and inspect actual build inclusion points.
+- [ ] Fetch the pinned source checkout into the build workspace.
+- [x] Inspect actual build inclusion points, model/API boundaries, and UI entry points.
 - [ ] Confirm PS4 homebrew SDK/toolchain and reproducible build.
 - [ ] Confirm firmware 14.05 launch and 27B model-load feasibility.
 
 ## Phase 1 — Workspace core
-- [ ] Workspace picker and path sandbox.
-- [ ] Directory listing and bounded text reads.
+- [ ] Workspace picker.
+- [x] Portable C/C++ workspace path sandbox, directory listing, and bounded text reads.
 - [ ] Text encoding and line-ending preservation.
 - [ ] File-format registry and binary detection.
 - [ ] Staged create/update/delete proposals.
 - [ ] Hashes, backups, operation journal, and rollback.
-- [ ] Host-side tests for path traversal, symlink escape, and file transactions.
+- [ ] Run host-side tests for path traversal, symlink escape, and file transactions (tests are written; CI result not yet observed).
 
 ## Phase 2 — Garlic 27B integration
 - [x] Define restricted OpenAI-compatible tool catalog.
