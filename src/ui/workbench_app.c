@@ -295,7 +295,7 @@ static int apply_editor_snapshot(const char *target, size_t target_length) {
     preview[target_length] = '\0';
     memcpy(original, preview, target_length + 1);
     original_length = target_length;
-    snprintf(note, sizeof(note), "%s\n\n%.500s%s", opened_path, preview,
+    snprintf(note, sizeof(note), "%.96s\n\n%.480s%s", opened_path, preview,
              target_length > 500 ? "\n\n[Preview truncated]" : "");
     snprintf(save_toast, sizeof(save_toast), "Saved · backup: %s", backup);
     toast = save_toast;
@@ -537,7 +537,7 @@ void wb_app_draw(void) {
             snprintf(heading, sizeof(heading), "%s · %s · %d/%d",
                 p->kind == WB_PROPOSAL_CREATE ? "Create" : "Update", p->path,
                 review_selected + 1, proposal_count());
-            snprintf(detail, sizeof(detail), "Reason: %.350s\n\n%s",
+            snprintf(detail, sizeof(detail), "Reason: %.350s\n\n%.3600s",
                 p->reason, diff_length ? review_diff : "[Diff unavailable]");
             SetRow rows[2] = {{"Apply", "Cross twice to confirm", NULL, SR_ACTION, 0},
                               {"Discard", "Square twice to confirm", NULL, SR_ACTION, 0}};
