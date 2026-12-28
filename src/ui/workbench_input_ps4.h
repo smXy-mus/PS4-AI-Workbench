@@ -6,8 +6,8 @@
 #define WB_INPUT_CIRCLE     0x00000002u
 #define WB_INPUT_UP         0x00000010u
 #define WB_INPUT_DOWN       0x00000020u
-#define WB_INPUT_LEFT       0x00000040u
-#define WB_INPUT_RIGHT      0x00000080u
+#define WB_INPUT_LEFT       0x00004000u
+#define WB_INPUT_RIGHT      0x00008000u
 #define WB_INPUT_CTRL_S     0x00000200u
 #define WB_INPUT_CTRL_F     0x00000400u
 #define WB_INPUT_CTRL_P     0x00000800u
