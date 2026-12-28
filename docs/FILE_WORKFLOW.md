@@ -52,6 +52,18 @@ The current Workbench overlay has a deliberately smaller manual-edit path than t
 
 The AI tool dispatcher is not connected to this write path. A first host-tested proposal-store module now stages create/update operations in a bounded in-memory queue. For updates it captures the original text and its fingerprint; for creates it validates that the destination is new. Both retain proposed text, reason, and a proposed-content fingerprint. Staging never writes the destination. Proposals can be inspected or discarded. The queue is intentionally volatile: persistence, a diff renderer, stale-source revalidation at apply time, and explicit Apply/Reject UI are still required before proposals can be committed to files.
 
+
+### Proposal diff renderer
+
+The proposal review foundation now includes a display-only unified-style line diff:
+- It compares original and proposed text without changing either buffer.
+- It preserves line-ending presence when comparing lines and marks final lines without a newline.
+- It uses a bounded LCS table with a maximum of 256 lines per side and a caller-provided output buffer.
+- It rejects embedded NUL bytes, excessive line counts, and insufficient output capacity.
+- The output is for review only; it is not parsed or applied as a patch.
+
+The diff renderer is host-tested. It is not yet connected to the PS4 overlay. The next integration step is a proposal list/detail screen that renders this output and keeps Apply/Reject actions disabled until apply-time path and source-hash checks are implemented.
+
 ## Initial limits
 
 These are conservative application limits, not Garlic API limits; make them configurable after device testing.
