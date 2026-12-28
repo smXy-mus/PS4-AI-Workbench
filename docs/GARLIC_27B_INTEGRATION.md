@@ -24,9 +24,9 @@ These are upstream 1.23 facts, not proof that firmware 14.05 works. The upstream
 
 ## Integration modes
 
-### Preferred: same-process integration
+### Required: same-process local integration
 
-Fork or otherwise build on the Garlic application source under its GPL-3.0 terms. Add Workbench modules to the same application process so the loaded 27B model remains resident while the user browses and edits files.
+Fork or otherwise build on the Garlic application source under its GPL-3.0 terms. Add Workbench modules to the same application process so the loaded 27B model remains resident while the user chats, reasons, writes, codes, and optionally works with files. Ordinary assistant use must not require an HTTP request, internet connection, companion device, or remote service.
 
 Required modules:
 1. Workspace picker and safe filesystem service.
@@ -38,9 +38,9 @@ Required modules:
 
 Do not modify the inference kernels or model weight format unless a demonstrated requirement makes it unavoidable.
 
-### Development fallback: API client
+### Development/diagnostic only: HTTP API
 
-A host-side or companion client may connect to Garlic's API for protocol development. This validates tool schemas and agent-loop behavior, but it is not the final on-console architecture by itself. A separate PS4 application must not assume Garlic can stay resident in the background.
+The OpenAI-compatible API is useful for host-side protocol tests and optional diagnostics. It is not the production Workbench inference transport. Do not build the final on-console assistant around `127.0.0.1:8080`, a LAN address, an API key, or a companion client. No network listener should be enabled merely to make the Workbench work.
 
 ## Model selection and context policy
 
@@ -91,3 +91,29 @@ The 27B is memory-sensitive. Test both the normal and reduced-memory paths if th
 ## Licensing and attribution
 
 Garlic's application code is GPL-3.0. A distributed derivative must comply with GPL-3.0, including preserving notices and providing the corresponding source under the licence's terms. The model weights have separate licensing; preserve their own notices and attribution. Do not copy the 6.8 GB model package or model weights into this repository.
+
+
+## Pinned-source inference inspection (1.23)
+
+The pinned source was inspected directly before choosing the local integration boundary:
+
+- `chat/api.h` defines `ApiJob` as an HTTP socket descriptor plus a JSON request body. `api_take()` dequeues it, and `api_done()` closes the socket and frees the job.
+- `chat/main.c` services `api_take()` in the main loop only when the app is not already generating or in voice mode. The same loop calls `generate_one()` for the interactive chat.
+- `chat/api_run.inc` is included directly into `main.c`, so its static `api_job(ApiJob*)` can access the resident engine globals (`eng`, `next_token`, `pos`, `seed`) and calls `engine_run()` itself to read prompts and generate output.
+- `api_job()` is not a reusable public inference function: it is coupled to an HTTP `fd`, API response serialization, API job callbacks, and chat-screen callbacks (`api_chat_begin/reply/step/end`). It is static and not declared in a public header.
+- The API server in `chat/api.c` listens on the console's network interface when enabled; this is not a safe or acceptable hidden dependency for an offline product.
+
+### Correct refactor direction
+
+Do not call the static `api_job()` from Workbench and do not fake a local API request. Refactor the existing prompt/inference path into a transport-neutral internal request/result layer while keeping a single inference owner:
+
+1. Extract a bounded request structure from the HTTP-specific `ApiJob` (messages, tool definitions, sampling/context settings, cancellation token).
+2. Extract response events from HTTP serialization (assistant text, reasoning if supported, tool calls, usage, terminal error) into a bounded sink/callback interface.
+3. Keep prompt templating, tokenizer use, context cache/park logic, `engine_run()`, sampling, and tool-token parsing on Garlic's existing model thread.
+4. Implement two thin frontends: the current HTTP adapter (optional diagnostics) and the Workbench in-process task adapter (production).
+5. Route progress and cancellation through the Workbench UI callbacks without making the render/input loop block on a socket or second thread.
+6. Keep tool execution on the application-owned thread and pass only validated, bounded tool requests/results between model and UI.
+7. Add model-only requests with an empty tool list; the user must be able to chat without selecting a workspace.
+8. Verify no external network traffic occurs during normal offline tasks.
+
+The main-loop generation path and API job are intertwined with substantial engine/cache state. This is a deliberate refactor task, not a trivial wrapper around `engine_run()`. Reuse Garlic's existing prompt and engine machinery; do not create a second tokenizer, engine, or copy of model weights.
