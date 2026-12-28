@@ -129,8 +129,8 @@ static int apply_editor_snapshot(const char *target, size_t target_length) {
     preview[target_length] = '\0';
     memcpy(original, preview, target_length + 1);
     original_length = target_length;
-    snprintf(note, sizeof(note), "%s\\n\\n%.500s%s", opened_path, preview,
-             target_length > 500 ? "\\n\\n[Preview truncated]" : "");
+    snprintf(note, sizeof(note), "%s\n\n%.500s%s", opened_path, preview,
+             target_length > 500 ? "\n\n[Preview truncated]" : "");
     snprintf(save_toast, sizeof(save_toast), "Saved · backup: %s", backup);
     toast = save_toast;
     return 1;
