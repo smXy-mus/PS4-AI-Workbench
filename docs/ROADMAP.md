@@ -3,59 +3,68 @@
 ## Phase 0 — Repository and runtime baseline
 - [x] Create project repository and document product scope.
 - [x] Select Garlic LLM 1.23 and Ternary Bonsai 2.5 27B.
-- [x] Pin upstream source and add reproducible checkout scripts.
+- [x] Pin upstream source and add reproducible checkout/overlay scripts.
 - [x] Inspect upstream build, API, engine, UI, and main-loop integration points.
-- [x] Host CI checks the overlay against the pinned Garlic UI header and main-loop source.
-- [ ] Compile integrated PS4 target with OpenOrbis.
+- [x] Host CI stages the overlay twice and checks idempotence against pinned Garlic.
+- [ ] Compile the complete integrated application with OpenOrbis.
 - [ ] Confirm firmware 14.05 launch and 27B memory feasibility.
 
 ## Phase 1 — Workspace core
 - [x] Portable C/C++ workspace path sandbox, directory listing, and bounded text reads.
 - [x] Conflict-checked atomic text replacement with private backup.
+- [x] Bounded create/update proposal queue with captured originals and staged content.
+- [x] Explicit Apply/Discard review flow with diff display.
 - [ ] Workspace root picker and configurable root.
 - [ ] Text encoding and line-ending preservation.
 - [ ] File-format registry and binary detection.
-- [ ] Staged create/update/delete proposals.
-- [ ] Operation journal, backup browsing, and rollback.
+- [ ] Persistent operation journal, backup browsing, and rollback.
 
 ## Phase 2 — Garlic 27B integration
 - [x] Define restricted OpenAI-compatible tool catalog.
-- [x] Add pinned-source overlay for workspace module.
-- [ ] Implement and test Garlic tool-call dispatcher.
-- [ ] Implement context budgeting, busy handling, cancellation, and error recovery.
-- [ ] Verify multi-step tool calling on the 27B.
+- [x] Implement allowlisted listing/read/search/create-proposal/update-proposal dispatcher.
+- [x] Parse bounded non-streaming completions and reject parallel tool calls.
+- [x] Build bounded requests and matching assistant/tool follow-up messages.
+- [x] Add callback-driven session loop with cancellation checks and an eight-request cap.
+- [x] Host-test tool staging without direct workspace writes.
+- [ ] Implement PS4 HTTP transport and dedicated worker thread.
+- [ ] Add main-thread handoff for tool execution; never access proposal storage from the worker.
+- [ ] Connect live model task input, progress, cancellation, and final-answer UI.
+- [ ] Add context budgeting, busy handling, and API error recovery.
+- [ ] Verify multi-step tool calling on the 27B on device.
 
 ## Phase 3 — Workbench UI
 - [x] Native explorer screen using Garlic's existing renderer.
 - [x] DualShock 4 navigation and empty-file creation.
-- [x] Bounded text-file preview.
-- [x] Single-file text editor using Garlic's keyboard.
+- [x] USB keyboard navigation, filtering, and workspace-relative quick-open.
+- [x] USB mouse pointer, wheel navigation, selection, open, and review actions.
+- [x] Bounded text-file preview and manual editing through Garlic's keyboard.
 - [x] Atomic save with backup and stale-source conflict check.
 - [x] One-step undo/redo for the last saved text edit, with a backup per operation.
-- [ ] Tabs and search.
+- [x] Proposal review with diff and explicit Apply/Discard confirmation.
 - [ ] AI task composer and selected-file context.
-- [ ] Diff review with per-file accept/reject.
+- [ ] Final answer panel and per-file progress/status.
+- [ ] Tabs, full source-editor key handling, and search.
 - [ ] History, rollback, and export screens.
-- [ ] Keyboard/mouse acceptance test.
+- [ ] Full keyboard/mouse acceptance test on PS4.
 
 ## Phase 4 — Format adapters
-- [ ] Native text formats.
+- [ ] Native text formats with encoding/newline preservation.
 - [ ] PDF text extraction.
 - [ ] DOCX/XLSX/PPTX extraction and safe output generation.
 - [ ] ZIP listing and traversal-safe extraction.
 - [ ] Image metadata and optional vision integration.
 - [ ] Audio/video metadata and optional transcription path.
 
-## Phase 5 — Packaging and validation
-- [ ] Reproducible integrated PKG build.
+## Phase 5 — Beta packaging and validation
+- [ ] Reproducible integrated PKG build from committed source.
 - [ ] Install and launch test on PS4 Slim.
 - [ ] Confirm 14.05 behavior; do not infer from nearby firmware versions.
-- [ ] 27B memory, context, and stability test.
+- [ ] 27B memory, context, and long-session stability test.
 - [ ] Controller-only and keyboard/mouse acceptance tests.
-- [ ] Stress test large directories and files.
-- [ ] Verify backups, rollback, and export.
+- [ ] Stress test large directories, malformed inputs, and maximum-size files.
+- [ ] Verify backups, conflict handling, proposal apply/discard, and recovery.
 - [ ] Publish source, notices, build steps, and known limitations.
 
-## Release gate
+## Beta release gate
 
-A release is not complete until the integrated PKG has been built from committed source, installed, launched, and tested on actual hardware. Firmware support and model capabilities must be listed only for versions and configurations actually verified.
+A beta is ready only when the live agent loop and task UI are connected, the integrated PKG builds reproducibly, and a tester can install and launch it on actual PS4 hardware. The first beta may restrict editing to supported text files; unsupported formats must be clearly identified rather than silently mishandled. Firmware and model capabilities must be listed only for configurations actually verified.
