@@ -16,7 +16,7 @@ add_library(workbench_core
     src/workspace/diff.c
     src/ai/workbench_tools.c
 )
-target_include_directories(workbench_core PUBLIC src src/workspace)
+target_include_directories(workbench_core PUBLIC src src/workspace src/ai)
 
 include(CTest)
 if(BUILD_TESTING)
