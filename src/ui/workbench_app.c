@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #define WB_UI_ENTRIES 48
+#define WB_UI_SCAN_LIMIT 4096
 #define WB_UI_TEXT 4096
 #define WB_UI_ROOT "/data/workbench"
 
@@ -109,7 +110,7 @@ static const char *base_name(const char *path) {
 
 static void refresh(void) {
     entry_count = 0;
-    if (wb_workspace_list(&workspace, cwd, WB_UI_ENTRIES, collect_entry, NULL) < 0) {
+    if (wb_workspace_list(&workspace, cwd, WB_UI_SCAN_LIMIT, collect_entry, NULL) < 0) {
         toast = "Cannot read this folder";
         return;
     }
