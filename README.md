@@ -15,6 +15,7 @@ This project builds on the open-source Garlic LLM application rather than reimpl
 Implemented on branch `workbench-gui`:
 - Garlic 1.23 pinned source bootstrap and additive workspace overlay.
 - C99 workspace path validation, directory listing, bounded text reads, and conflict-checked atomic text replacement.
+- Bounded AI proposal queue: create/update proposals capture original and proposed text plus stable hashes without touching source files; explicit discard and fixed queue limits.
 - Native Workbench explorer screen rendered through Garlic's existing UI.
 - OPTIONS + TRIANGLE opens/closes the explorer without replacing the normal chat controls.
 - DualShock 4 navigation: Up/Down select, Cross opens, Circle goes back, Triangle closes, Square creates an empty file.
@@ -28,7 +29,7 @@ Implemented on branch `workbench-gui`:
 
 Not yet implemented or verified:
 - The overlay has not yet been compiled with the OpenOrbis PS4 toolchain or launched on a console.
-- Tabs, full source-editor key handling, mouse text selection/drag-resizing, AI task composer, Garlic tool-call dispatcher, AI diff review, operation journal, rollback, and export.
+- Tabs, full source-editor key handling, mouse text selection/drag-resizing, AI task composer, Garlic tool-call dispatcher, diff UI, persistent proposal journal, apply/rollback, and export.
 - Firmware 14.05 launch and 27B memory behavior.
 - Installable PKG and on-console input acceptance.
 
