@@ -50,6 +50,12 @@ int main(void) {
     assert(!strcmp(answer,"Proposal staged. Review it before applying."));
     assert(mock.calls==1 && mock.dispatches==0);
     c.dispatch=mock_dispatch;
+    c.tools_json=NULL;
+    memset(&mock,0,sizeof(mock));
+    mock.final_only=1;
+    assert(wb_agent_session_run(&c,answer,sizeof(answer),&rounds)==WB_AGENT_SESSION_OK);
+    assert(mock.calls==1 && mock.dispatches==0);
+    c.tools_json="[]";
 
     memset(&mock,0,sizeof(mock));
     mock.cancel_after=1;
