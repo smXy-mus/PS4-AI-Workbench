@@ -1,10 +1,10 @@
 # PS4 AI Workbench
 
-A Garlic-based local AI file and coding workbench for **PS4 / PS4 Slim / PS4 Pro**, designed for DualShock 4 and full keyboard/mouse navigation.
+A Garlic-based **offline, general-purpose local AI assistant and workbench** for **PS4 / PS4 Slim / PS4 Pro**, designed for DualShock 4 and full keyboard/mouse navigation. File editing is one capability, not the product's entire purpose.
 
 The target model is **Ternary Bonsai 2.5 27B** in Garlic LLM's native PS4 inference runtime. Model weights are external and must never be committed to this repository.
 
-## Current status
+## Local-first product requirement\n\nAfter installation of the application, model, and optional local resources, ordinary assistant use must work without internet, cloud APIs, a remote key, a PC, a phone, or a companion server. The app must answer general questions and help with reasoning, writing, translation, summarization, structured text, and programming even when no workspace is selected. Optional local tools extend the assistant; they do not gate basic chat. No silent cloud fallback is allowed. See [Local-first universal assistant contract](docs/LOCAL_FIRST_ASSISTANT.md).\n\n## Current status
 
 **Stage: host-tested workspace, proposal/review, protocol, and bounded agent-session core. Not yet a beta package.**
 
@@ -36,7 +36,7 @@ Host CI currently stages the overlay twice to check idempotence, verifies that G
 
 - Model: **Ternary Bonsai 2.5 27B**.
 - Runtime baseline: **Garlic LLM 1.23**, pinned at `6b7dee70698a2dd21d0e9509316a23bff6e1557c`.
-- Garlic API: OpenAI-compatible; a configured Bearer key is required before a Workbench network client is enabled.
+- Garlic's OpenAI-compatible API is for development/diagnostics only; it must not be required for ordinary on-console use. The final app must use a verified same-process adapter to Garlic's resident inference runtime.
 - Firmware 14.05 is a target for testing, not a confirmed supported version.
 
 ## Safety boundaries
@@ -53,7 +53,7 @@ Garlic application code is GPL-3.0. Any distributed derivative must comply with 
 
 ## Development
 
-- [Architecture](docs/ARCHITECTURE.md)
+- [Local-first universal assistant contract](docs/LOCAL_FIRST_ASSISTANT.md)\n- [Architecture](docs/ARCHITECTURE.md)
 - [Garlic 27B integration](docs/GARLIC_27B_INTEGRATION.md)
 - [Agent protocol and tool loop](docs/GARLIC_API_TOOL_LOOP.md)
 - [Universal file workflow](docs/FILE_WORKFLOW.md)
