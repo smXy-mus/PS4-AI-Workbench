@@ -26,6 +26,9 @@ if(BUILD_TESTING)
     add_test(NAME workspace_c_tests COMMAND workspace_c_tests)
 
     # Prefer the real pinned Garlic UI header in CI. The stub remains a local fallback.
+    add_library(workbench_input_compile OBJECT src/ui/workbench_input_ps4.c)
+    target_include_directories(workbench_input_compile PRIVATE tests/stubs src/ui)
+
     add_library(workbench_ui_compile OBJECT src/ui/workbench_app.c)
     if(WORKBENCH_GARLIC_UI_DIR)
         target_include_directories(workbench_ui_compile BEFORE PRIVATE
