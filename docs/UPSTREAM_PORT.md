@@ -15,7 +15,7 @@ Run from the repository root:
 - Linux/macOS/Codespaces: `bash scripts/bootstrap_garlic.sh`
 - Windows PowerShell: `powershell -ExecutionPolicy Bypass -File scripts/bootstrap_garlic.ps1`
 
-The scripts detach at the exact commit and verify the resulting SHA. They do not download model weights or prebuilt PKGs.
+The scripts detach at the exact commit, verify the resulting SHA, and apply the Workbench overlay. The overlay copies `src/workspace/workspace_c.h` and `.c` into Garlic's `chat/` directory. Upstream `build_chat.py` compiles every `chat/*.c`, so this adds the C99 workspace module to the 27B build without replacing any inference code. The overlay is intentionally limited to new files at this stage. The scripts do not download model weights or prebuilt PKGs.
 
 ## Upstream build facts
 
@@ -66,7 +66,7 @@ Before changing upstream C files, inspect and record:
 - The 27B model startup and extra-memory path.
 - The existing API tool-call parser and message-history handling.
 
-Only after this inspection should the Workbench screen and file services be wired into the app.
+Only after this inspection should the Workbench screen and file services be wired into the app. The first C99 workspace filesystem module is now available as an additive overlay; it is not yet called by the UI or tool dispatcher.
 
 ## Important limitation
 
