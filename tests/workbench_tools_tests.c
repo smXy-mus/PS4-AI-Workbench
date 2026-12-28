@@ -83,8 +83,8 @@ int main(void) {
     assert(strstr(out, "\"ok\":false") != NULL);
 
     run_tool(&ws, &store, "read_workspace_file",
-             "{\\"path\\":\\".wb-backups/old.txt\\"}", out, sizeof(out));
-    assert(strstr(out, "\\"ok\\":false") != NULL);
+             "{\"path\":\".wb-backups/old.txt\"}", out, sizeof(out));
+    assert(strstr(out, "\"ok\":false") != NULL);
 
     run_tool(&ws, &store, "unknown_tool", "{}", out, sizeof(out));
     assert(strstr(out, "not allowlisted") != NULL);
