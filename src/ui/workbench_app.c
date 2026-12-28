@@ -160,6 +160,10 @@ WbProposalStore* wb_app_proposals(void) {
     return &proposal_store;
 }
 
+WbWorkspace* wb_app_workspace(void) {
+    return active ? &workspace : NULL;
+}
+
 static int proposal_count(void) {
     int count = 0;
     WbProposalStore* store = wb_app_proposals();
