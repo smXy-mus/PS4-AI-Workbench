@@ -6,7 +6,8 @@ main = Path(__file__).resolve().parents[1] / "vendor" / "garlic-llm" / "chat" / 
 text = main.read_text(encoding="utf-8")
 
 include = '#include "workbench_app.h"'
-input_include = '#include "workbench_input_ps4.c"'
+input_include = '#include "workbench_input_ps4.c"' 
+mouse_include = '#include "workbench_mouse_ps4.c"'
 if include not in text:
     anchor = '#include "ui.h"'
     if text.count(anchor) != 1:
@@ -55,4 +56,15 @@ if replacement not in text:
     text = text.replace(anchor, replacement, 1)
 
 main.write_text(text, encoding="utf-8")
-print("Garlic main loop now routes OPTIONS+TRIANGLE to the Workbench explorer.")
+
+ui = main.parent / "ui.c"
+ui_text = ui.read_text(encoding="utf-8")
+ui_anchor = '#include "ui_settings.inc"'
+ui_include = '#include "workbench_ui_mouse.inc"'
+if ui_include not in ui_text:
+    if ui_text.count(ui_anchor) != 1:
+        raise SystemExit("Cannot safely locate Garlic settings UI include")
+    ui_text = ui_text.replace(ui_anchor, ui_anchor + "\\n" + ui_include, 1)
+    ui.write_text(ui_text, encoding="utf-8")
+
+print("Garlic main loop routes input to Workbench; UI row hit-testing is installed.")
