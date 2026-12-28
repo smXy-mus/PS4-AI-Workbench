@@ -179,3 +179,24 @@ int wb_proposals_render_diff(
         original_label, proposed_label,
         output, output_capacity, output_length);
 }
+
+ 
+WbProposalResult wb_proposals_apply_update(
+    const WbProposalStore* store, const WbWorkspace* workspace,
+    uint32_t proposal_id, char* backup_relative, size_t backup_capacity) {
+    const WbProposal* proposal = wb_proposals_get(store, proposal_id);
+    if (!proposal || !workspace || !backup_relative || backup_capacity == 0)
+        return WB_PROPOSAL_INVALID;
+    if (proposal->kind != WB_PROPOSAL_UPDATE || !proposal->original_content)
+        return WB_PROPOSAL_INVALID;
+
+    /* The workspace layer re-reads the target and compares the captured original
+       immediately before its backup + atomic replacement sequence. */
+    if (!wb_workspace_replace_text(
+            workspace, proposal->path,
+            proposal->original_content, proposal->original_length,
+            proposal->proposed_content, proposal->proposed_length,
+            backup_relative, backup_capacity))
+        return WB_PROPOSAL_IO_ERROR;
+    return WB_PROPOSAL_OK;
+}
