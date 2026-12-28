@@ -6,7 +6,8 @@
 - [x] Select Garlic LLM 1.23 as the inference foundation.
 - [x] Select Ternary Bonsai 2.5 27B as the primary model target.
 - [x] Document the Garlic API tool-call contract and file workflow.
-- [ ] Pin and review the exact upstream Garlic source revision for the integration branch.
+- [x] Pin Garlic 1.23 upstream revision and add reproducible checkout scripts.
+- [ ] Fetch the pinned source checkout and inspect actual build inclusion points.
 - [ ] Confirm PS4 homebrew SDK/toolchain and reproducible build.
 - [ ] Confirm firmware 14.05 launch and 27B model-load feasibility.
 
@@ -21,7 +22,7 @@
 
 ## Phase 2 — Garlic 27B integration
 - [x] Define restricted OpenAI-compatible tool catalog.
-- [ ] Integrate Garlic's upstream source without replacing its inference engine.
+- [ ] Integrate Workbench modules into the pinned Garlic source without replacing its inference engine.
 - [ ] Implement tool-call parser and dispatcher.
 - [ ] Implement request/context budgeting using `/v1/models`.
 - [ ] Handle busy queue, errors, streaming, and cancellation.
