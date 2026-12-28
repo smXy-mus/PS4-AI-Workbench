@@ -18,7 +18,7 @@ WbAgentSessionResult wb_agent_session_run(const WbAgentSessionConfig *c,
 
     if (rounds_used) *rounds_used = 0;
     if (final_answer && final_capacity) final_answer[0] = '\0';
-    if (!c || !c->transport || !c->dispatch || !c->model || !c->tools_json ||
+    if (!c || !c->transport || !c->model || !c->tools_json ||
         !c->system_prompt || !c->user_task || !final_answer || !final_capacity ||
         c->max_tokens < 1 || c->max_tokens > 8192)
         return WB_AGENT_SESSION_INVALID_REPLY;
@@ -67,6 +67,10 @@ WbAgentSessionResult wb_agent_session_run(const WbAgentSessionConfig *c,
             memcpy(final_answer, reply.content, n + 1);
             result = WB_AGENT_SESSION_OK;
             ++round;
+            goto cleanup;
+        }
+        if (!c->dispatch) {
+            result = WB_AGENT_SESSION_TOOL_ERROR;
             goto cleanup;
         }
         assistant[0] = '\0';
