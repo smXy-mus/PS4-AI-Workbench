@@ -23,6 +23,7 @@ static char descs[WB_UI_ENTRIES + 1][96];
 static char preview[WB_UI_TEXT];
 static char note[640];
 static int selected;
+static int first_visible;
 static int active;
 static int in_preview;
 static const char *toast;
@@ -46,6 +47,9 @@ static void refresh(void) {
         return;
     }
     if (selected >= (int)entry_count) selected = entry_count ? (int)entry_count - 1 : 0;
+    if (selected < 0) selected = 0;
+    if (first_visible > selected) first_visible = selected;
+    if (selected >= first_visible + 6) first_visible = selected - 5;
     toast = NULL;
 }
 
@@ -65,6 +69,7 @@ void wb_app_toggle(void) {
     }
     cwd[0] = 0;
     selected = 0;
+    first_visible = 0;
     in_preview = 0;
     active = 1;
     refresh();
@@ -143,13 +148,10 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
     }
     if (pressed & 0x00000002u) { go_parent(); return; } /* Circle */
     if (pressed & 0x00000004u) { active = 0; return; }  /* Triangle */
-    if (pressed & 0x00000010u) { if (selected > 0) --selected; return; } /* Up */
-    if (pressed & 0x00000020u) { if (selected + 1 < (int)entry_count + 1) ++selected; return; } /* Down */
+    if (pressed & 0x00000010u) { if (selected > 0) --selected; refresh(); return; } /* Up */
+    if (pressed & 0x00000020u) { if (selected + 1 < (int)entry_count) ++selected; refresh(); return; } /* Down */
     if (pressed & 0x00000040u) { create_empty(keyboard); return; } /* Square: quick create */
-    if (pressed & 0x00000001u) {
-        if (selected == (int)entry_count) create_empty(keyboard);
-        else open_selected();
-    }
+    if ((pressed & 0x00000001u) && entry_count) open_selected();
 }
 
 void wb_app_draw(void) {
@@ -160,29 +162,28 @@ void wb_app_draw(void) {
                            "CIRCLE  Back to files", toast, toast ? 1.0f : 0.0f);
         return;
     }
-    SetRow rows[WB_UI_ENTRIES + 1];
-    for (size_t i = 0; i < entry_count; ++i) {
+    enum { VISIBLE_ROWS = 6 };
+    SetRow rows[VISIBLE_ROWS];
+    int shown = 0;
+    for (size_t i = (size_t)first_visible; i < entry_count && shown < VISIBLE_ROWS; ++i, ++shown) {
         const char *name = base_name(entries[i].path);
-        snprintf(labels[i], sizeof(labels[i]), "%s%s", entries[i].is_directory ? "[DIR] " : "", name);
-        snprintf(descs[i], sizeof(descs[i]), "%s  ·  %llu bytes",
+        snprintf(labels[shown], sizeof(labels[shown]), "%s%s", entries[i].is_directory ? "[DIR] " : "", name);
+        snprintf(descs[shown], sizeof(descs[shown]), "%s  ·  %llu bytes",
                  entries[i].is_directory ? "Folder" : "File",
                  (unsigned long long)entries[i].size);
-        rows[i].label = labels[i];
-        rows[i].desc = descs[i];
-        rows[i].value = NULL;
-        rows[i].kind = entries[i].is_directory ? SR_PAGE : SR_ACTION;
-        rows[i].on = 0;
+        rows[shown].label = labels[shown];
+        rows[shown].desc = descs[shown];
+        rows[shown].value = NULL;
+        rows[shown].kind = entries[i].is_directory ? SR_PAGE : SR_ACTION;
+        rows[shown].on = 0;
     }
-    snprintf(labels[entry_count], sizeof(labels[entry_count]), "+ New empty file");
-    snprintf(descs[entry_count], sizeof(descs[entry_count]), "Create a file in this folder");
-    rows[entry_count].label = labels[entry_count];
-    rows[entry_count].desc = descs[entry_count];
-    rows[entry_count].value = NULL;
-    rows[entry_count].kind = SR_ACTION;
-    rows[entry_count].on = 0;
     char path[WB_PATH_MAX + 32];
     snprintf(path, sizeof(path), "Workbench  /  %s", cwd[0] ? cwd : "root");
-    draw_settings_page(path, "Workspace", rows, (int)entry_count + 1, selected,
-                       "X Open  ·  O Back / parent  ·  △ Close  ·  □ New file",
-                       toast, toast ? 1.0f : 0.0f);
+    char hint[160];
+    if (!entry_count) snprintf(hint, sizeof(hint), "Empty folder  ·  □ Create file  ·  O Back  ·  △ Close");
+    else snprintf(hint, sizeof(hint), "%u-%u of %u  ·  X Open  ·  □ New file  ·  O Back  ·  △ Close",
+                  (unsigned)(first_visible + 1), (unsigned)(first_visible + (size_t)shown),
+                  (unsigned)entry_count);
+    draw_settings_page(path, "Workspace", rows, shown, selected - first_visible,
+                       hint, toast, toast ? 1.0f : 0.0f);
 }
