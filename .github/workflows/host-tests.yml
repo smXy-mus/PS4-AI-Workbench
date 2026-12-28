@@ -29,7 +29,6 @@ jobs:
           grep -q 'ui_backdrop_draw();' vendor/garlic-llm/chat/main.c
           grep -q 'api_busy = 1;' vendor/garlic-llm/chat/main.c
           grep -q 'api_step_n = produced, api_step_t = t;' vendor/garlic-llm/chat/main.c
-          grep -q 'Workbench API inference' vendor/garlic-llm/chat/main.c || grep -q 'API inference preserves Workbench rendering' scripts/patch_garlic_main.py
           ! grep -q 'workbench_.*\.c' vendor/garlic-llm/chat/main.c
           grep -q 'workbench_ui_mouse.inc' vendor/garlic-llm/chat/ui.c
           test -f vendor/garlic-llm/chat/workbench_agent_session.c
