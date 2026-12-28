@@ -402,6 +402,7 @@ static void edit_current_file(WbKeyboardFn keyboard) {
 void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
     WbMouseState mouse;
     int mouse_was_preview = in_preview;
+    int mouse_was_review = in_review;
     if (!active) return;
     ++mouse_frame;
     pressed |= wb_ps4_keyboard_poll();
@@ -413,7 +414,7 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         if (mouse_y < 0) mouse_y = 0;
         if (mouse_x >= SCREEN_W) mouse_x = SCREEN_W - 1;
         if (mouse_y >= SCREEN_H) mouse_y = SCREEN_H - 1;
-        if (!in_preview && mouse.wheel) {
+        if (!in_preview && !in_review && mouse.wheel) {
             int steps = mouse.wheel > 0 ? mouse.wheel : -mouse.wheel;
             while (steps-- > 0) {
                 if (mouse.wheel > 0) { if (selected > 0) --selected; }
@@ -422,7 +423,22 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
             if (selected < first_visible) first_visible = selected;
             if (selected >= first_visible + 6) first_visible = selected - 5;
         }
-        if (!mouse_was_preview && (mouse.pressed & 1u)) {
+        if (mouse_was_review && (mouse.pressed & 1u)) {
+            int row = wb_ui_settings_row_at(mouse_x, mouse_y, 2);
+            if (row >= 0 && row < 2) {
+                int token = -10 - row;
+                if (last_mouse_click_row == token && mouse_frame - last_mouse_click_frame <= 25) {
+                    if (row == 0) review_apply(); else review_discard();
+                    last_mouse_click_row = -1;
+                } else {
+                    review_confirm_armed = 0;
+                    last_mouse_click_row = token;
+                    last_mouse_click_frame = mouse_frame;
+                    toast = row == 0 ? "Double-click Apply to confirm" : "Double-click Discard to confirm";
+                }
+            }
+        }
+        if (!mouse_was_preview && !mouse_was_review && (mouse.pressed & 1u)) {
             int visible = (int)entry_count - first_visible;
             int row;
             if (visible > 6) visible = 6;
@@ -449,7 +465,7 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
             }
         }
         if (mouse_was_preview && (mouse.pressed & 2u)) { in_preview = 0; preview_editable = 0; }
-        if (!mouse_was_preview && (mouse.pressed & 2u)) go_parent();
+        if (!mouse_was_preview && !mouse_was_review && (mouse.pressed & 2u)) go_parent();
     }
     if (in_review) {
         if (pressed & (WB_INPUT_CIRCLE | WB_INPUT_LEFT)) { in_review = 0; review_confirm_armed = 0; return; }
