@@ -10,7 +10,6 @@
 #define WB_TOOL_READ_MAX 65536u
 #define WB_TOOL_SEARCH_FILE_MAX 65536u
 #define WB_TOOL_SEARCH_DEPTH 8
-#define WB_TOOL_OUTPUT_MAX 131072u
 
 typedef struct {
     const char *p;
@@ -78,6 +77,7 @@ static int hex4(Parser *p, unsigned *v) {
 
 static int put_utf8(char *out, size_t cap, size_t *n, unsigned cp) {
     unsigned char b[4]; size_t k;
+    if (cp == 0) return 0;
     if (cp <= 0x7f) b[0] = (unsigned char)cp, k = 1;
     else if (cp <= 0x7ff) b[0] = 0xc0 | (cp >> 6), b[1] = 0x80 | (cp & 63), k = 2;
     else if (cp <= 0xffff) b[0] = 0xe0 | (cp >> 12), b[1] = 0x80 | ((cp >> 6) & 63), b[2] = 0x80 | (cp & 63), k = 3;
@@ -135,6 +135,7 @@ static int parse_args(const char *json, Field *fields, size_t *count) {
         char *key = parse_string(&p, &key_n);
         if (!key || key_n == 0 || key_n >= sizeof(f->key)) { free(key); return 0; }
         memcpy(f->key, key, key_n + 1); free(key);
+        { size_t j; for (j = 0; j < used; ++j) if (!strcmp(fields[j].key, f->key)) return 0; }
         ws(&p);
         if (p.i >= p.n || p.p[p.i++] != ':') return 0;
         ws(&p);
@@ -210,6 +211,7 @@ typedef struct {
     size_t limit, count;
     int depth;
     int first;
+    int recursive;
 } ListContext;
 
 static int list_cb(const WbEntry *entry, void *opaque) {
@@ -226,7 +228,7 @@ static int list_cb(const WbEntry *entry, void *opaque) {
     writer_str(ctx->writer, "}");
     ++ctx->count;
     if (ctx->writer->failed) return 0;
-    if (entry->is_directory && ctx->depth < WB_TOOL_SEARCH_DEPTH) {
+    if (ctx->recursive && entry->is_directory && ctx->depth < WB_TOOL_SEARCH_DEPTH) {
         ListContext child = *ctx;
         child.depth = ctx->depth + 1;
         if (ctx->count < ctx->limit) (void)wb_workspace_list(ctx->workspace, entry->path, ctx->limit - ctx->count, list_cb, &child);
@@ -251,6 +253,15 @@ static int extension_matches(const char *path, const char *extension) {
     return dot && !strcmp(dot, extension);
 }
 
+static int contains_bytes(const char *haystack, size_t haystack_n, const char *needle, size_t needle_n) {
+    size_t i;
+    if (!needle_n) return 1;
+    if (needle_n > haystack_n) return 0;
+    for (i = 0; i <= haystack_n - needle_n; ++i)
+        if (haystack[i] == needle[0] && !memcmp(haystack + i, needle, needle_n)) return 1;
+    return 0;
+}
+
 static int search_cb(const WbEntry *entry, void *opaque) {
     SearchContext *ctx = (SearchContext *)opaque;
     if (ctx->count >= ctx->limit) return 0;
@@ -266,14 +277,13 @@ static int search_cb(const WbEntry *entry, void *opaque) {
     if (entry->size > WB_TOOL_SEARCH_FILE_MAX || !extension_matches(entry->path, ctx->extension)) return 1;
     {
         char *buffer = (char *)malloc(WB_TOOL_SEARCH_FILE_MAX + 1u);
-        size_t length = 0, pos = 0;
+        size_t length = 0, pos = 0, line_number = 1;
         if (!buffer) return 0;
         if (!wb_workspace_read_text(ctx->workspace, entry->path, buffer, WB_TOOL_SEARCH_FILE_MAX + 1u, &length)) { free(buffer); return 1; }
         while (pos < length && ctx->count < ctx->limit) {
             size_t end = pos, line = 1;
             while (end < length && buffer[end] != '\n') ++end;
-            if (strstr(buffer + pos, ctx->query) == buffer + pos || (end - pos >= ctx->query_n && memmem(buffer + pos, end - pos, ctx->query, ctx->query_n))) {
-                size_t k;
+            if (contains_bytes(buffer + pos, end - pos, ctx->query, ctx->query_n)) {
                 for (k = 0; k < pos; ++k) if (buffer[k] == '\n') ++line;
                 if (!ctx->first) writer_str(ctx->writer, ",");
                 ctx->first = 0;
@@ -282,6 +292,7 @@ static int search_cb(const WbEntry *entry, void *opaque) {
                 writer_str(ctx->writer, ",\"text\":"); writer_json(ctx->writer, buffer + pos, end - pos);
                 writer_str(ctx->writer, "}"); ++ctx->count;
             }
+            if (end < length) ++line_number;
             pos = end < length ? end + 1 : length;
         }
         free(buffer);
@@ -307,12 +318,14 @@ int wb_tools_dispatch(const WbWorkspace *workspace, WbProposalStore *proposals,
         ListContext ctx;
         if (!ok || !fields_allowed(f, nf, allowed, 3) || !directory || max < 1 || max > 200) result_error(&w, "Invalid list arguments.");
         else {
-            ctx.workspace = workspace; ctx.writer = &w; ctx.limit = (size_t)max; ctx.count = 0; ctx.depth = 0; ctx.first = 1;
+            ctx.workspace = workspace; ctx.writer = &w; ctx.limit = (size_t)max; ctx.count = 0; ctx.depth = 0; ctx.first = 1; ctx.recursive = recursive;
             result_ok(&w); writer_str(&w, "[");
-            if (recursive) (void)wb_workspace_list(workspace, directory, (size_t)max, list_cb, &ctx);
-            else (void)wb_workspace_list(workspace, directory, (size_t)max, list_cb, &ctx);
-            writer_str(&w, "]");
-            if (ctx.count == 0 && w.n < output_capacity - 64) { /* empty directories are valid */ }
+            {
+                size_t before = w.n;
+                int listed = wb_workspace_list(workspace, directory, (size_t)max, list_cb, &ctx);
+                if (listed < 0) { w.n = before - 1; output[w.n] = 0; result_error(&w, "Directory is missing or outside the workspace."); }
+                else writer_str(&w, "]");
+            }
         }
     } else if (!strcmp(tool_name, "read_workspace_file")) {
         static const char *const allowed[] = {"path", "max_bytes"};
@@ -337,9 +350,13 @@ int wb_tools_dispatch(const WbWorkspace *workspace, WbProposalStore *proposals,
         if (!ok || !fields_allowed(f, nf, allowed, 4) || !query || !query[0] || strlen(query) > 512 || max < 1 || max > 100) result_error(&w, "Invalid search arguments.");
         else {
             ctx.workspace = workspace; ctx.writer = &w; ctx.query = query; ctx.query_n = strlen(query); ctx.extension = extension; ctx.limit = (size_t)max; ctx.count = 0; ctx.depth = 0; ctx.first = 1;
-            result_ok(&w); writer_str(&w, "[");
-            (void)wb_workspace_list(workspace, directory, 200, search_cb, &ctx);
-            writer_str(&w, "]");
+            {
+                size_t before = w.n;
+                result_ok(&w); writer_str(&w, "[");
+                if (wb_workspace_list(workspace, directory, 200, search_cb, &ctx) < 0) {
+                    w.n = before; output[w.n] = 0; result_error(&w, "Directory is missing or outside the workspace.");
+                } else writer_str(&w, "]");
+            }
         }
     } else if (!strcmp(tool_name, "propose_create_file") || !strcmp(tool_name, "propose_update_file")) {
         static const char *const allowed[] = {"path", "content", "reason"};
@@ -347,14 +364,13 @@ int wb_tools_dispatch(const WbWorkspace *workspace, WbProposalStore *proposals,
         const Field *content = field(f, nf, "content");
         const char *reason = string_field(f, nf, "reason", 1);
         uint32_t id = 0;
-        WbProposalResult r;
+        WbProposalResult r = WB_PROPOSAL_INVALID;
         if (!proposals || !fields_allowed(f, nf, allowed, 3) || !path || !content || content->type != 1 || !reason || !reason[0] || strlen(reason) > WB_PROPOSAL_REASON_MAX || content->length > WB_PROPOSAL_MAX_CONTENT)
             result_error(&w, "Invalid proposal arguments.");
         else if (!strcmp(tool_name, "propose_create_file"))
             r = wb_proposals_stage_create(proposals, workspace, path, content->value, content->length, reason, &id);
         else
             r = wb_proposals_stage_update(proposals, workspace, path, content->value, content->length, reason, &id);
-        if (proposals && path && content && content->type == 1 && reason && reason[0] && id == 0 && w.n == 0) { /* result already selected */ }
         if (w.n == 0) {
             if (r == WB_PROPOSAL_OK) { result_ok(&w); writer_str(&w, "{\"proposal_id\":"); { char b[24]; snprintf(b, sizeof(b), "%lu", (unsigned long)id); writer_str(&w, b); } writer_str(&w, ",\"status\":\"awaiting_review\"}"); }
             else result_error(&w, r == WB_PROPOSAL_FULL ? "Proposal queue is full." : "Could not stage proposal; check path, file type, and workspace permissions.");
