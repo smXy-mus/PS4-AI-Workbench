@@ -9,6 +9,9 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard);
 void wb_app_draw(void);
 
 #include "proposals.h"
+#include "workspace_c.h"
 WbProposalStore* wb_app_proposals(void);
+/* Main-thread-owned workspace; callers must not retain it across app teardown. */
+WbWorkspace* wb_app_workspace(void);
 
 #endif
