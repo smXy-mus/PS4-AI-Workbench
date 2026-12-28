@@ -350,7 +350,7 @@ void wb_app_draw(void) {
     if (!active) return;
     if (in_preview) {
         SetRow rows[1] = {{"Text preview", NULL, NULL, SR_INFO, 0}};
-        draw_settings_page("Workbench", preview_editable ? "Text · □ Edit/save · L1 Undo · R1 Redo" : "File preview",
+        draw_settings_page("Workbench", preview_editable ? "Text · double-click edit · □ Edit/save · L1 Undo · R1 Redo" : "File preview",
                            rows, 1, 0, note, toast, toast ? 1.0f : 0.0f);
         draw_mouse_cursor();
         return;
@@ -374,7 +374,7 @@ void wb_app_draw(void) {
     snprintf(path, sizeof(path), "Workbench  /  %s", cwd[0] ? cwd : "root");
     char hint[160];
     if (!entry_count) snprintf(hint, sizeof(hint), "Empty folder  ·  □ Create file  ·  O Back  ·  △ Close");
-    else snprintf(hint, sizeof(hint), "%u-%u of %u  ·  X Open  ·  □ New file  ·  O Back  ·  △ Close",
+    else snprintf(hint, sizeof(hint), "%u-%u of %u  ·  X Open  ·  □ New  ·  click select · double-click open · wheel scroll · right-click back",
                   (unsigned)(first_visible + 1), (unsigned)(first_visible + (size_t)shown),
                   (unsigned)entry_count);
     draw_settings_page(path, "Workspace", rows, shown, selected - first_visible,
