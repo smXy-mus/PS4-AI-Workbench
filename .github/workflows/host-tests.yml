@@ -22,6 +22,7 @@ jobs:
           bash scripts/apply_garlic_workbench.sh
           grep -q 'wb_app_handle(wb_buttons, keyboard)' vendor/garlic-llm/chat/main.c
           grep -q '#include "workbench_app.h"' vendor/garlic-llm/chat/main.c
+          grep -q 'ui_backdrop_draw();' vendor/garlic-llm/chat/main.c
           ! grep -q 'workbench_.*\.c' vendor/garlic-llm/chat/main.c
           grep -q 'workbench_ui_mouse.inc' vendor/garlic-llm/chat/ui.c
           test -f vendor/garlic-llm/chat/workbench_agent_session.c
