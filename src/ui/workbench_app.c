@@ -138,14 +138,14 @@ static void create_empty(WbKeyboardFn keyboard) {
 void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
     if (!active) return;
     if (in_preview) {
-        if (pressed & 0x00000002u) in_preview = 0; /* Circle, mapped by main.c */
-        else if (pressed & 0x00000001u) in_preview = 0;
+        if (pressed & (0x00000002u | 0x00000004u)) in_preview = 0;
         return;
     }
     if (pressed & 0x00000002u) { go_parent(); return; } /* Circle */
     if (pressed & 0x00000004u) { active = 0; return; }  /* Triangle */
     if (pressed & 0x00000010u) { if (selected > 0) --selected; return; } /* Up */
     if (pressed & 0x00000020u) { if (selected + 1 < (int)entry_count + 1) ++selected; return; } /* Down */
+    if (pressed & 0x00000040u) { create_empty(keyboard); return; } /* Square: quick create */
     if (pressed & 0x00000001u) {
         if (selected == (int)entry_count) create_empty(keyboard);
         else open_selected();
