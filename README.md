@@ -12,12 +12,13 @@ A separate Workbench app that expects Garlic to remain running in the background
 
 ## Current status
 
-**Stage: integration architecture plus first portable workspace core.** This repository does not yet contain a working PS4 application or installable PKG.
+**Stage: Garlic 1.23 integration branch prepared.** A pinned upstream bootstrap is committed, and the portable workspace core is present. The upstream source has not yet been fetched into this workspace, patched, compiled, or run; there is no installable PKG.
 
 Completed in this stage:
 - Garlic 1.23 / 27B integration plan.
 - Universal file workflow and format-support tiers.
 - OpenAI-compatible tool catalog for workspace listing, bounded reads, search, and staged create/update/delete proposals.
+- Pinned Garlic 1.23 source bootstrap scripts and upstream build/integration notes.
 - Portable C++17 workspace core for sandboxed listing, text reads, text search, and inert file-change proposals.
 - Host test target and GitHub Actions workflow.
 
