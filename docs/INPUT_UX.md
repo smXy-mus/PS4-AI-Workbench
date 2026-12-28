@@ -16,7 +16,8 @@ Input mode switches automatically on meaningful input and can be pinned in Setti
 | Left stick / D-pad | Move focus / navigate lists |
 | Cross | Activate / confirm |
 | Circle | Back / cancel |
-| Square | Context action |
+| Square | Edit/save in text preview; create file in explorer |
+| L1 / R1 (text preview) | Undo / redo last saved edit (one level each) |
 | Triangle | Toggle details / command palette |
 | L1 / R1 | Previous / next tab or panel |
 | L2 / R2 | Scroll page / editor |
