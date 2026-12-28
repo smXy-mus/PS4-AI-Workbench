@@ -4,7 +4,11 @@ A Garlic-based **offline, general-purpose local AI assistant and workbench** for
 
 The target model is **Ternary Bonsai 2.5 27B** in Garlic LLM's native PS4 inference runtime. Model weights are external and must never be committed to this repository.
 
-## Local-first product requirement\n\nAfter installation of the application, model, and optional local resources, ordinary assistant use must work without internet, cloud APIs, a remote key, a PC, a phone, or a companion server. The app must answer general questions and help with reasoning, writing, translation, summarization, structured text, and programming even when no workspace is selected. Optional local tools extend the assistant; they do not gate basic chat. No silent cloud fallback is allowed. See [Local-first universal assistant contract](docs/LOCAL_FIRST_ASSISTANT.md).\n\n## Current status
+## Local-first product requirement
+
+After installation of the application, model, and optional local resources, ordinary assistant use must work without internet, cloud APIs, a remote key, a PC, a phone, or a companion server. The app must answer general questions and help with reasoning, writing, translation, summarization, structured text, and programming even when no workspace is selected. Optional local tools extend the assistant; they do not gate basic chat. No silent cloud fallback is allowed. See [Local-first universal assistant contract](docs/LOCAL_FIRST_ASSISTANT.md).
+
+## Current status
 
 **Stage: host-tested workspace, proposal/review, protocol, and bounded agent-session core. Not yet a beta package.**
 
@@ -53,7 +57,8 @@ Garlic application code is GPL-3.0. Any distributed derivative must comply with 
 
 ## Development
 
-- [Local-first universal assistant contract](docs/LOCAL_FIRST_ASSISTANT.md)\n- [Architecture](docs/ARCHITECTURE.md)
+- [Local-first universal assistant contract](docs/LOCAL_FIRST_ASSISTANT.md)
+- [Architecture](docs/ARCHITECTURE.md)
 - [Garlic 27B integration](docs/GARLIC_27B_INTEGRATION.md)
 - [Agent protocol and tool loop](docs/GARLIC_API_TOOL_LOOP.md)
 - [Universal file workflow](docs/FILE_WORKFLOW.md)
