@@ -30,6 +30,13 @@ int main(void) {
     assert(mkdtemp(root) != NULL);
     assert(snprintf(nested, sizeof(nested), "%s/sub", root) > 0);
     assert(mkdir(nested, 0700) == 0);
+    {
+        char backup_dir[512], backup_file[512];
+        assert(snprintf(backup_dir, sizeof(backup_dir), "%s/.wb-backups", root) > 0);
+        assert(mkdir(backup_dir, 0700) == 0);
+        assert(snprintf(backup_file, sizeof(backup_file), "%s/old.txt", backup_dir) > 0);
+        write_file(backup_file, "private backup");
+    }
     assert(snprintf(file, sizeof(file), "%s/a.txt", nested) > 0);
     write_file(file, "first line\nneedle is here\nlast line\n");
     assert(wb_workspace_open(&ws, root));
@@ -75,6 +82,10 @@ int main(void) {
              "{\"path\":\"../escape.txt\",\"content\":\"no\",\"reason\":\"invalid path\"}", out, sizeof(out));
     assert(strstr(out, "\"ok\":false") != NULL);
 
+    run_tool(&ws, &store, "read_workspace_file",
+             "{\\"path\\":\\".wb-backups/old.txt\\"}", out, sizeof(out));
+    assert(strstr(out, "\\"ok\\":false") != NULL);
+
     run_tool(&ws, &store, "unknown_tool", "{}", out, sizeof(out));
     assert(strstr(out, "not allowlisted") != NULL);
 
@@ -85,6 +96,13 @@ int main(void) {
     wb_proposals_dispose(&store);
     unlink(file);
     rmdir(nested);
+    {
+        char backup_file[512], backup_dir[512];
+        assert(snprintf(backup_file, sizeof(backup_file), "%s/.wb-backups/old.txt", root) > 0);
+        assert(snprintf(backup_dir, sizeof(backup_dir), "%s/.wb-backups", root) > 0);
+        unlink(backup_file);
+        rmdir(backup_dir);
+    }
     {
         char created[512];
         assert(snprintf(created, sizeof(created), "%s/created.txt", root) > 0);
