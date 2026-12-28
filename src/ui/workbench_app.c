@@ -2,6 +2,7 @@
 #include "workbench_app.h"
 #include "workspace_c.h"
 #include "ui.h"
+#include "workbench_input_ps4.h"
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -206,11 +207,12 @@ static void create_empty(WbKeyboardFn keyboard) {
 
 void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
     if (!active) return;
+    pressed |= wb_ps4_keyboard_poll();
     if (in_preview) {
-        if (pressed & 0x00000002u) { in_preview = 0; preview_editable = 0; } /* Circle */
+        if (pressed & (0x00000002u | WB_INPUT_CIRCLE)) { in_preview = 0; preview_editable = 0; } /* Circle / Escape */
         else if (pressed & 0x00000004u) { active = 0; preview_editable = 0; } /* Triangle */
-        else if (pressed & 0x00000080u) editor_undo(); /* L1: undo last saved edit */
-        else if (pressed & 0x00000100u) editor_redo(); /* R1: redo last undone edit */
+        else if (pressed & (0x00000080u | WB_INPUT_CTRL_Z)) editor_undo(); /* L1 / Ctrl+Z */
+        else if (pressed & (0x00000100u | WB_INPUT_CTRL_Y)) editor_redo(); /* R1 / Ctrl+Y */
         else if ((pressed & 0x00000040u) && preview_editable && keyboard) { /* Square: edit/save */
             char edited[WB_UI_TEXT];
             char backup[128];
@@ -243,12 +245,15 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         }
         return;
     }
-    if (pressed & 0x00000002u) { go_parent(); return; } /* Circle */
+    if (pressed & (0x00000002u | WB_INPUT_CIRCLE | WB_INPUT_LEFT)) { go_parent(); return; } /* Circle / Escape / Left */
     if (pressed & 0x00000004u) { active = 0; return; }  /* Triangle */
-    if (pressed & 0x00000010u) { if (selected > 0) --selected; refresh(); return; } /* Up */
-    if (pressed & 0x00000020u) { if (selected + 1 < (int)entry_count) ++selected; refresh(); return; } /* Down */
+    if (pressed & WB_INPUT_CTRL_F) { toast = "Search is not implemented yet"; return; }
+    if (pressed & WB_INPUT_CTRL_P) { toast = "Quick open is not implemented yet"; return; }
+    if (pressed & WB_INPUT_CTRL_S) { toast = "No pending changes to save"; return; }
+    if (pressed & (0x00000010u | WB_INPUT_UP)) { if (selected > 0) --selected; refresh(); return; } /* Up */
+    if (pressed & (0x00000020u | WB_INPUT_DOWN)) { if (selected + 1 < (int)entry_count) ++selected; refresh(); return; } /* Down */
     if (pressed & 0x00000040u) { create_empty(keyboard); return; } /* Square: quick create */
-    if ((pressed & 0x00000001u) && entry_count) open_selected();
+    if ((pressed & (0x00000001u | WB_INPUT_CROSS)) && entry_count) open_selected();
 }
 
 void wb_app_draw(void) {
