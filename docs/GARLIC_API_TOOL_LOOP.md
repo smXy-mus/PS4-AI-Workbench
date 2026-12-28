@@ -60,6 +60,8 @@ The API is network-accessible while enabled. For the final integrated applicatio
 
 The pinned Garlic main loop takes queued API jobs before it dispatches the current frame's controller input. The Workbench overlay is therefore able to keep the API queue serviced while its screen is open; it must not add an early return before the existing `api_take()` block.
 
+The overlay patch now redirects `api_chat_begin()` and `api_chat_step()` rendering to the saved Workbench backdrop while the Workbench is active, so API inference does not replace the explorer with Garlic's chat screen. The main thread remains occupied by inference during that request; the live agent UI still needs a task/progress state and cancellation handoff.
+
 The remaining transport/UI integration should use a dedicated Workbench agent worker:
 
 1. The Workbench prompt/editor owns the user task and selected workspace.
