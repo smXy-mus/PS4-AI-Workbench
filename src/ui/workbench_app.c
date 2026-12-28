@@ -25,7 +25,13 @@ static char original[WB_UI_TEXT];
 static char opened_path[WB_PATH_MAX];
 static char note[640];
 static char save_toast[160];
+static char undo_text[WB_UI_TEXT];
+static char redo_text[WB_UI_TEXT];
 static size_t original_length;
+static size_t undo_length;
+static size_t redo_length;
+static int undo_valid;
+static int redo_valid;
 static int preview_editable;
 static int selected;
 static int first_visible;
@@ -108,7 +114,56 @@ static void open_selected(void) {
     }
     snprintf(note, sizeof(note), "%s\n\n%.500s%s", e->path, preview,
              n > 500 ? "\n\n[Preview truncated]" : "");
+    undo_valid = 0;
+    redo_valid = 0;
     in_preview = 1;
+}
+
+static int apply_editor_snapshot(const char *target, size_t target_length) {
+    char backup[128];
+    if (!preview_editable || !opened_path[0]) return 0;
+    if (!wb_workspace_replace_text(&workspace, opened_path,
+            preview, strlen(preview), target, target_length,
+            backup, sizeof(backup))) return 0;
+    memcpy(preview, target, target_length);
+    preview[target_length] = '\0';
+    memcpy(original, preview, target_length + 1);
+    original_length = target_length;
+    snprintf(note, sizeof(note), "%s\\n\\n%.500s%s", opened_path, preview,
+             target_length > 500 ? "\\n\\n[Preview truncated]" : "");
+    snprintf(save_toast, sizeof(save_toast), "Saved · backup: %s", backup);
+    toast = save_toast;
+    return 1;
+}
+
+static void editor_undo(void) {
+    char current[WB_UI_TEXT];
+    size_t current_length = strlen(preview);
+    if (!undo_valid) { toast = "Nothing to undo"; return; }
+    memcpy(current, preview, current_length + 1);
+    if (!apply_editor_snapshot(undo_text, undo_length)) {
+        toast = "Undo blocked: file changed or backup failed";
+        return;
+    }
+    memcpy(redo_text, current, current_length + 1);
+    redo_length = current_length;
+    redo_valid = 1;
+    undo_valid = 0;
+}
+
+static void editor_redo(void) {
+    char current[WB_UI_TEXT];
+    size_t current_length = strlen(preview);
+    if (!redo_valid) { toast = "Nothing to redo"; return; }
+    memcpy(current, preview, current_length + 1);
+    if (!apply_editor_snapshot(redo_text, redo_length)) {
+        toast = "Redo blocked: file changed or backup failed";
+        return;
+    }
+    memcpy(undo_text, current, current_length + 1);
+    undo_length = current_length;
+    undo_valid = 1;
+    redo_valid = 0;
 }
 
 static void go_parent(void) {
@@ -154,6 +209,8 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
     if (in_preview) {
         if (pressed & 0x00000002u) { in_preview = 0; preview_editable = 0; } /* Circle */
         else if (pressed & 0x00000004u) { active = 0; preview_editable = 0; } /* Triangle */
+        else if (pressed & 0x00000080u) editor_undo(); /* L1: undo last saved edit */
+        else if (pressed & 0x00000100u) editor_redo(); /* R1: redo last undone edit */
         else if ((pressed & 0x00000040u) && preview_editable && keyboard) { /* Square: edit/save */
             char edited[WB_UI_TEXT];
             char backup[128];
@@ -168,6 +225,10 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
                 } else if (wb_workspace_replace_text(&workspace, opened_path,
                                original, original_length, edited, edited_length,
                                backup, sizeof(backup))) {
+                    memcpy(undo_text, original, original_length + 1);
+                    undo_length = original_length;
+                    undo_valid = 1;
+                    redo_valid = 0;
                     memcpy(preview, edited, edited_length + 1);
                     memcpy(original, edited, edited_length + 1);
                     original_length = edited_length;
@@ -194,7 +255,7 @@ void wb_app_draw(void) {
     if (!active) return;
     if (in_preview) {
         SetRow rows[1] = {{"Text preview", NULL, NULL, SR_INFO, 0}};
-        draw_settings_page("Workbench", preview_editable ? "Text preview · □ Edit/save" : "File preview",
+        draw_settings_page("Workbench", preview_editable ? "Text · □ Edit/save · L1 Undo · R1 Redo" : "File preview",
                            rows, 1, 0, note, toast, toast ? 1.0f : 0.0f);
         return;
     }
