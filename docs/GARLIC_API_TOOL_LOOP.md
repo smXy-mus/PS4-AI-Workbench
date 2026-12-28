@@ -1,6 +1,6 @@
-# Garlic 1.23 API tool-call protocol
+# Garlic 1.23 API tool-call protocol (development adapter)
 
-This document follows the API section of the pinned upstream README at commit `6b7dee70698a2dd21d0e9509316a23bff6e1557c`.
+This document describes the pinned HTTP protocol for host tests and optional diagnostics. **It is not the production Workbench runtime path.** The final app must use a transport-neutral, same-process adapter to Garlic's already-loaded model and must work with networking disconnected. See [Garlic 27B integration](GARLIC_27B_INTEGRATION.md) for the source inspection and refactor plan.
 
 ## Confirmed API behavior
 
@@ -18,7 +18,7 @@ This document follows the API section of the pinned upstream README at commit `6
 - Requests are limited to 1 MiB and context includes messages, tool definitions, and completion.
 - An optional Bearer key can be enabled in Garlic settings or stored at `/data/garlic_api_key.txt`.
 
-## Workbench client loop
+## Development/diagnostic client loop
 
 1. Query `/health`; if busy, wait according to `Retry-After` and retry with a bounded timeout.
 2. Query `/v1/models`; require a loaded model entry identifying the 27B and read `context_length`.
@@ -79,3 +79,8 @@ Security and rendering requirements:
 - Keep the API response non-streaming for the first implementation. Streaming and partial-call cancellation can follow after the request/response state machine is tested.
 - Preserve the API's 1 MiB request limit, cap conversation history and tool rounds, and reserve completion tokens from the model's reported context length.
 - The proposal store and workspace are main-thread-owned until a tested lock/ownership model exists. A worker cancellation must close its socket and leave already-staged proposals available for explicit review; it must never auto-apply or auto-discard them.
+
+
+## Production boundary
+
+The HTTP flow above must not be a prerequisite for ordinary assistant use. Garlic 1.23's `ApiJob` is coupled to an HTTP file descriptor, and its static `api_job()` runs inside `main.c` with direct access to the resident engine. The Workbench must not create a loopback HTTP dependency or enable a LAN listener to reach this code. The production adapter must be extracted from the prompt/inference path and emit response events through an in-process sink. It must support model-only turns with zero tools and no selected workspace.
