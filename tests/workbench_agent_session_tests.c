@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-typedef struct { int calls; int dispatches; int cancel_after; int always_tool; int transport_fail; int bad_reply; int dispatch_fail; } Mock;
+typedef struct { int calls; int dispatches; int cancel_after; int always_tool; int transport_fail; int bad_reply; int dispatch_fail; int final_only; } Mock;
 static const char *tool_reply =
 "{\"choices\":[{\"message\":{\"content\":\"\",\"tool_calls\":[{\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"propose_create_file\",\"arguments\":\"{\\\"path\\\":\\\"hello.txt\\\",\\\"content\\\":\\\"hello\\\"}\"}}]}}]}";
 static const char *final_reply =
@@ -15,7 +15,7 @@ static int mock_transport(void *opaque, const char *request, char *response, siz
     ++m->calls;
     if (m->transport_fail) return 0;
     snprintf(response, cap, "%s", m->bad_reply ? "{bad" :
-             (m->always_tool || m->calls == 1 ? tool_reply : final_reply));
+             (m->final_only ? final_reply : (m->always_tool || m->calls == 1 ? tool_reply : final_reply)));
     return 1;
 }
 static int mock_dispatch(void *opaque, const WbAgentReply *reply,
@@ -41,6 +41,15 @@ int main(void) {
     assert(wb_agent_session_run(&c,answer,sizeof(answer),&rounds)==WB_AGENT_SESSION_OK);
     assert(!strcmp(answer,"Proposal staged. Review it before applying."));
     assert(mock.calls==2 && mock.dispatches==1 && rounds==1);
+
+    /* General chat must work without a workspace or dispatcher. */
+    memset(&mock,0,sizeof(mock));
+    mock.final_only=1;
+    c.dispatch=NULL;
+    assert(wb_agent_session_run(&c,answer,sizeof(answer),&rounds)==WB_AGENT_SESSION_OK);
+    assert(!strcmp(answer,"Proposal staged. Review it before applying."));
+    assert(mock.calls==1 && mock.dispatches==0);
+    c.dispatch=mock_dispatch;
 
     memset(&mock,0,sizeof(mock));
     mock.cancel_after=1;
