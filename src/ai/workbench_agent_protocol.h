@@ -42,6 +42,14 @@ int wb_agent_format_tool_result(const char *tool_call_id, const char *result_jso
 /* Main-thread-only bridge: dispatch one parsed call and format the two messages
  * that must be appended to the next Garlic API request. No file is applied here.
  */
+int wb_agent_format_initial_messages(const char *system_prompt, const char *user_task,
+                                      char *out, size_t capacity);
+int wb_agent_append_message(const char *messages_json, const char *message_json,
+                            char *out, size_t capacity);
+int wb_agent_build_request(const char *model, const char *messages_json,
+                           const char *tools_json, int max_tokens,
+                           char *out, size_t capacity);
+
 int wb_agent_execute_reply(const WbWorkspace *workspace, WbProposalStore *proposals,
                            const WbAgentReply *reply,
                            char *assistant_message, size_t assistant_capacity,
