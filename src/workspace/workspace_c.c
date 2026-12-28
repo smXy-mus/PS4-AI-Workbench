@@ -339,7 +339,7 @@ static int wb_open_parent_fd(const WbWorkspace* ws, const char* relative,
     memcpy(copy, relative, strlen(relative) + 1);
     slash = strrchr(copy, '/');
     if (slash) {
-        *slash = '\\0';
+        *slash = '\0';
         if (strlen(slash + 1) + 1 > basename_capacity) return -1;
         memcpy(basename, slash + 1, strlen(slash + 1) + 1);
     } else {
