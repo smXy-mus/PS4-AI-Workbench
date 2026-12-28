@@ -158,3 +158,23 @@ int wb_proposals_discard(WbProposalStore* store, uint32_t proposal_id) {
     }
     return 0;
 }
+
+int wb_proposals_render_diff(
+    const WbProposalStore* store, uint32_t proposal_id,
+    char* output, size_t output_capacity, size_t* output_length) {
+    const WbProposal* proposal = wb_proposals_get(store, proposal_id);
+    const char* original_label;
+    char proposed_label[WB_PATH_MAX + 16];
+    int n;
+    if (!proposal || !output || output_capacity == 0) return 0;
+    original_label = proposal->kind == WB_PROPOSAL_CREATE
+        ? "/dev/null" : proposal->path;
+    n = snprintf(proposed_label, sizeof(proposed_label), "%s (proposed)", proposal->path);
+    if (n < 0 || (size_t)n >= sizeof(proposed_label)) return 0;
+    return wb_diff_unified(
+        proposal->original_content ? proposal->original_content : "",
+        proposal->original_length,
+        proposal->proposed_content, proposal->proposed_length,
+        original_label, proposed_label,
+        output, output_capacity, output_length);
+}
