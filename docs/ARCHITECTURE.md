@@ -37,7 +37,8 @@ The standalone API adapter remains useful for host-side development and protocol
 - **app** — startup, shutdown, screen routing, settings.
 - **ui** — explorer, preview, editor, diff, history, task and AI panels.
 - **input** — normalized actions independent of physical device.
-- **workspace** — path validation, bounded reads, directory listing, staged writes.
+- **workspace** — path validation, bounded reads, directory listing, conflict-checked writes.
+- **proposal store** — bounded, non-destructive staging of create/update text proposals with captured originals and content fingerprints.
 - **formats** — text detection, document extraction, archive inspection, media metadata.
 - **editor** — text buffer, undo/redo, tabs, search, encoding/newline handling.
 - **history** — snapshots, hashes, reversible operations.
@@ -52,7 +53,7 @@ The standalone API adapter remains useful for host-side development and protocol
 2. Send the prompt and declared tools to the Garlic 27B chat completion interface.
 3. Parse returned tool calls and validate each name and argument.
 4. Execute only read-only workspace tools automatically (bounded listing, reads, search).
-5. Store create/update/delete requests as staged proposals.
+5. Store create/update requests in the bounded proposal queue; keep delete disabled until its confirmation flow exists.
 6. Return tool results to the model using the matching tool-call IDs.
 7. Continue until the model returns a final answer or a bounded iteration limit is reached.
 8. Show proposed changes and diffs to the user.
