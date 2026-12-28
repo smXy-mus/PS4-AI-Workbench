@@ -31,6 +31,7 @@ static int mouse_attempted;
 static int mouse_handle = -1;
 static WbMouseReadFn mouse_read_fn;
 static uint32_t previous_buttons;
+static unsigned mouse_retry_polls;
 
 static int load_mouse_library(void) {
     const char *word;
@@ -90,7 +91,13 @@ int wb_ps4_mouse_poll(WbMouseState *state) {
     int32_t count;
     if (!state) return 0;
     memset(state, 0, sizeof(*state));
-    mouse_start();
+    if (mouse_handle < 0 || !mouse_read_fn) {
+        if (!mouse_attempted || ++mouse_retry_polls >= 120) {
+            mouse_attempted = 0;
+            mouse_retry_polls = 0;
+            mouse_start();
+        }
+    }
     if (mouse_handle < 0 || !mouse_read_fn) return 0;
 
     memset(samples, 0, sizeof(samples));
@@ -101,7 +108,10 @@ int wb_ps4_mouse_poll(WbMouseState *state) {
     state->available = 1;
     for (int32_t i = 0; i < count; ++i) {
         uint32_t now;
-        if (!samples[i].connected) continue;
+        if (!samples[i].connected) {
+            previous_buttons = 0;
+            continue;
+        }
         state->dx += samples[i].x;
         state->dy += samples[i].y;
         state->wheel += samples[i].wheel;
