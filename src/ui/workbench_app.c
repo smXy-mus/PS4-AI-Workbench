@@ -38,7 +38,44 @@ static int selected;
 static int first_visible;
 static int active;
 static int in_preview;
+static int mouse_x = 960, mouse_y = 540;
+static int mouse_visible;
+static unsigned mouse_frame;
+static unsigned last_mouse_click_frame;
+static int last_mouse_click_row = -1;
 static const char *toast;
+
+int wb_ui_settings_row_at(int px, int py, int n);
+
+static void draw_mouse_cursor(void) {
+    static const char *const shape[] = {
+        "2...........",
+        "22..........",
+        "212.........",
+        "2112........",
+        "21112.......",
+        "211112......",
+        "2111112.....",
+        "21111112....",
+        "211111112...",
+        "2111111112..",
+        "21111111112.",
+        "21111112222.",
+        "2111212.....",
+        "2112.12.....",
+        "22...12.....",
+        ".....22....."
+    };
+    if (!mouse_visible || !back) return;
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 0; shape[y][x]; ++x) {
+            int px = mouse_x + x;
+            int py = mouse_y + y;
+            if (shape[y][x] == '.' || px < 0 || py < 0 || px >= SCREEN_W || py >= SCREEN_H) continue;
+            back[py * SCREEN_W + px] = shape[y][x] == '1' ? 0xFFFFFFFFu : 0xFF101820u;
+        }
+    }
+}
 
 static int collect_entry(const WbEntry *entry, void *unused) {
     (void)unused;
@@ -206,8 +243,47 @@ static void create_empty(WbKeyboardFn keyboard) {
 }
 
 void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
+    WbMouseState mouse;
     if (!active) return;
+    ++mouse_frame;
     pressed |= wb_ps4_keyboard_poll();
+    if (wb_ps4_mouse_poll(&mouse)) {
+        if (mouse.dx || mouse.dy || mouse.pressed) mouse_visible = 1;
+        mouse_x += mouse.dx * 2;
+        mouse_y += mouse.dy * 2;
+        if (mouse_x < 0) mouse_x = 0;
+        if (mouse_y < 0) mouse_y = 0;
+        if (mouse_x >= SCREEN_W) mouse_x = SCREEN_W - 1;
+        if (mouse_y >= SCREEN_H) mouse_y = SCREEN_H - 1;
+        if (!in_preview && mouse.wheel) {
+            int steps = mouse.wheel > 0 ? mouse.wheel : -mouse.wheel;
+            while (steps-- > 0) {
+                if (mouse.wheel > 0) { if (selected > 0) --selected; }
+                else if (selected + 1 < (int)entry_count) ++selected;
+            }
+            if (selected < first_visible) first_visible = selected;
+            if (selected >= first_visible + 6) first_visible = selected - 5;
+        }
+        if (!in_preview && (mouse.pressed & 1u)) {
+            int visible = (int)entry_count - first_visible;
+            int row;
+            if (visible > 6) visible = 6;
+            row = wb_ui_settings_row_at(mouse_x, mouse_y, visible);
+            if (row >= 0 && row < visible) {
+                int index = first_visible + row;
+                if (index == selected && last_mouse_click_row == index &&
+                    mouse_frame - last_mouse_click_frame <= 25) {
+                    open_selected();
+                    last_mouse_click_row = -1;
+                } else {
+                    selected = index;
+                    last_mouse_click_row = index;
+                    last_mouse_click_frame = mouse_frame;
+                }
+            }
+        }
+        if (!in_preview && (mouse.pressed & 2u)) go_parent();
+    }
     if (in_preview) {
         if (pressed & (0x00000002u | WB_INPUT_CIRCLE)) { in_preview = 0; preview_editable = 0; } /* Circle / Escape */
         else if (pressed & 0x00000004u) { active = 0; preview_editable = 0; } /* Triangle */
@@ -262,6 +338,7 @@ void wb_app_draw(void) {
         SetRow rows[1] = {{"Text preview", NULL, NULL, SR_INFO, 0}};
         draw_settings_page("Workbench", preview_editable ? "Text · □ Edit/save · L1 Undo · R1 Redo" : "File preview",
                            rows, 1, 0, note, toast, toast ? 1.0f : 0.0f);
+        draw_mouse_cursor();
         return;
     }
     enum { VISIBLE_ROWS = 6 };
@@ -288,4 +365,5 @@ void wb_app_draw(void) {
                   (unsigned)entry_count);
     draw_settings_page(path, "Workspace", rows, shown, selected - first_visible,
                        hint, toast, toast ? 1.0f : 0.0f);
+    draw_mouse_cursor();
 }
