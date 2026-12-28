@@ -46,6 +46,22 @@ int wb_workspace_resolve_new(
     char* output,
     size_t output_capacity);
 
+/*
+ * Atomically replaces a regular text file only if its current bytes still match
+ * expected_original. A private backup is written under .wb-backups first.
+ * Embedded NULs and content larger than 1 MiB are rejected.
+ * On success backup_relative receives the workspace-relative backup path.
+ */
+int wb_workspace_replace_text(
+    const WbWorkspace* workspace,
+    const char* relative_path,
+    const char* expected_original,
+    size_t expected_length,
+    const char* new_content,
+    size_t new_length,
+    char* backup_relative,
+    size_t backup_capacity);
+
 /* Returns 1 if a path is valid and contained in the workspace, otherwise 0. */
 int wb_workspace_contains_existing(
     const WbWorkspace* workspace,
