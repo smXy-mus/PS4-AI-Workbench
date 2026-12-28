@@ -12,6 +12,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(workbench_core
     src/workspace/workspace.cpp
     src/workspace/workspace_c.c
+    src/workspace/proposals.c
 )
 target_include_directories(workbench_core PUBLIC src)
 
@@ -24,6 +25,10 @@ if(BUILD_TESTING)
     add_executable(workspace_c_tests tests/workspace_c_tests.c)
     target_link_libraries(workspace_c_tests PRIVATE workbench_core)
     add_test(NAME workspace_c_tests COMMAND workspace_c_tests)
+
+    add_executable(proposal_tests tests/proposal_tests.c)
+    target_link_libraries(proposal_tests PRIVATE workbench_core)
+    add_test(NAME proposal_tests COMMAND proposal_tests)
 
     add_executable(ui_mouse_hit_test tests/ui_mouse_hit_test.c)
     add_test(NAME ui_mouse_hit_test COMMAND ui_mouse_hit_test)
