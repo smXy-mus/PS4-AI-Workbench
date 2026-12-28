@@ -10,10 +10,16 @@ if [[ ! -f "$UPSTREAM/build_chat.py" || ! -d "$CHAT" ]]; then
 fi
 
 copy_overlay() {
-  local src="$1" dst="$2"
+  local src="$1" dst="$2" rel
+  rel="${dst#"$UPSTREAM"/}"
   if [[ -e "$dst" ]] && ! cmp -s "$src" "$dst"; then
-    echo "Refusing to overwrite a different upstream file: $dst" >&2
-    exit 3
+    # Workbench filenames are reserved overlay paths. Refuse only if the
+    # pinned upstream actually tracks a colliding path; otherwise refresh
+    # our previous generated copy so repeated development builds work.
+    if git -C "$UPSTREAM" ls-files --error-unmatch "$rel" >/dev/null 2>&1; then
+      echo "Refusing to overwrite a tracked upstream file: $dst" >&2
+      exit 3
+    fi
   fi
   cp "$src" "$dst"
 }
