@@ -10,7 +10,7 @@ All file operations must resolve paths against a selected workspace root. Reject
 
 ## Change review
 
-AI-generated changes are proposals, not commands. Every multi-file change must show:
+AI-generated changes are proposals, not commands. The current proposal queue is in-memory only and does not apply changes. Before any apply path is enabled, every multi-file change must show:
 - affected paths;
 - additions and deletions;
 - a preview of each diff;
