@@ -31,7 +31,8 @@
 - [x] Bounded text-file preview.
 - [x] Single-file text editor using Garlic's keyboard.
 - [x] Atomic save with backup and stale-source conflict check.
-- [ ] Tabs, undo/redo, and search.
+- [x] One-step undo/redo for the last saved text edit, with a backup per operation.
+- [ ] Tabs and search.
 - [ ] AI task composer and selected-file context.
 - [ ] Diff review with per-file accept/reject.
 - [ ] History, rollback, and export screens.
