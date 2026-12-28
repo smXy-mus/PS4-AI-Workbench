@@ -12,6 +12,10 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
+
 static int wb_path_is_within(const char* root, const char* candidate) {
     const size_t n = strlen(root);
     if (strncmp(root, candidate, n) != 0) return 0;
@@ -51,7 +55,7 @@ static int wb_join(char* out, size_t cap, const char* root, const char* rel) {
 static int wb_resolve_existing(
     const WbWorkspace* ws, const char* relative, char* out, size_t cap) {
     char joined[WB_PATH_MAX];
-    char resolved[WB_PATH_MAX];
+    char resolved[PATH_MAX];
     if (!ws || !wb_validate_relative(relative, 0)) return 0;
     if (!wb_join(joined, sizeof(joined), ws->root, relative)) return 0;
     if (!realpath(joined, resolved)) return 0;
@@ -62,7 +66,7 @@ static int wb_resolve_existing(
 }
 
 int wb_workspace_open(WbWorkspace* ws, const char* root) {
-    char resolved[WB_PATH_MAX];
+    char resolved[PATH_MAX];
     struct stat st;
     if (!ws || !root || !realpath(root, resolved)) return 0;
     if (stat(resolved, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
@@ -178,7 +182,7 @@ int wb_workspace_resolve_new(
 
     char parent_rel[WB_PATH_MAX];
     char parent_joined[WB_PATH_MAX];
-    char parent_real[WB_PATH_MAX];
+    char parent_real[PATH_MAX];
     const char* slash;
     const char* base;
     struct stat st;
