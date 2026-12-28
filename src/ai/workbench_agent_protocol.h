@@ -2,6 +2,8 @@
 #define WORKBENCH_AGENT_PROTOCOL_H
 
 #include <stddef.h>
+#include "workspace_c.h"
+#include "proposals.h"
 
 #define WB_AGENT_MAX_TOOL_CALLS 1
 #define WB_AGENT_CONTENT_MAX 4096
@@ -9,6 +11,7 @@
 #define WB_AGENT_TOOL_NAME_MAX 128
 #define WB_AGENT_ARGUMENTS_MAX 65536
 #define WB_AGENT_RESPONSE_MAX (1024u * 1024u)
+#define WB_AGENT_TOOL_RESULT_MAX 131072u
 
 typedef struct {
     char id[WB_AGENT_TOOL_ID_MAX];
@@ -35,5 +38,13 @@ int wb_agent_parse_completion(const char *json, size_t length, WbAgentReply *rep
 int wb_agent_format_assistant_calls(const WbAgentReply *reply, char *out, size_t capacity);
 int wb_agent_format_tool_result(const char *tool_call_id, const char *result_json,
                                 char *out, size_t capacity);
+
+/* Main-thread-only bridge: dispatch one parsed call and format the two messages
+ * that must be appended to the next Garlic API request. No file is applied here.
+ */
+int wb_agent_execute_reply(const WbWorkspace *workspace, WbProposalStore *proposals,
+                           const WbAgentReply *reply,
+                           char *assistant_message, size_t assistant_capacity,
+                           char *tool_message, size_t tool_capacity);
 
 #endif
