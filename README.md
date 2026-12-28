@@ -20,6 +20,7 @@ Implemented on branch `workbench-gui`:
 - DualShock 4 navigation: Up/Down select, Cross opens, Circle goes back, Triangle closes, Square creates an empty file.
 - Workspace root: `/data/workbench`.
 - Bounded text preview and single-file text editing through Garlic's keyboard (up to 4095 bytes).
+- One-step L1 undo / R1 redo for the last saved edit; both operations create backups and refuse stale-file writes.
 - Text saves create a private backup under `.wb-backups/`, write through a temporary file, and refuse to save if the source changed since it was opened.
 - CI checks the overlay against the pinned Garlic 1.23 `ui.h`, patches the real pinned `main.c` twice to verify idempotence, builds the host modules, and runs workspace tests.
 
