@@ -117,6 +117,7 @@ int main(void) {
     wb_proposals_dispose(&store);
     assert(!wb_proposals_get(&store, update_id));
     unlink(existing);
+    unlink(created);
     rmdir(root);
     puts("proposal staging tests passed");
     return 0;
