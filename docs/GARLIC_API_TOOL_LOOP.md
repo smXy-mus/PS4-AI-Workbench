@@ -33,7 +33,7 @@ This document follows the API section of the pinned upstream README at commit `6
 
 ## Current code boundary
 
-`src/ai/workbench_tools.c` implements the allowlisted JSON dispatcher and is included by the Garlic overlay script. Host tests exercise recursive listing, bounded reads, literal search, proposal staging, traversal rejection, and unknown-tool rejection. The remaining integration task is to connect Garlic's generated `ApiToolCall` objects and `role: tool` response messages to this dispatcher in the main model-turn coordinator. Do not implement this by making a blocking loopback HTTP request from Garlic's own model thread: the API server schedules inference on that same main thread.
+`src/ai/workbench_tools.c` implements the allowlisted JSON dispatcher and is included by the Garlic overlay script. Host tests exercise recursive listing, bounded reads, literal search, proposal staging, traversal rejection, and unknown-tool rejection. `src/ai/workbench_agent_protocol.c` now parses one non-streaming Garlic completion, extracts one bounded tool call, and formats the assistant `tool_calls` plus matching `role: tool` messages. `wb_agent_execute_reply()` connects that parsed call to `wb_tools_dispatch()` on the workspace-owning thread; its host test verifies that a create-file call stages a proposal without creating the destination file. The remaining integration task is the asynchronous request/response transport and UI task lifecycle. Do not implement this by making a blocking loopback HTTP request from Garlic's own model thread: the API server schedules inference on that same main thread.
 
 ## Failure handling
 
@@ -54,12 +54,12 @@ The API is network-accessible while enabled. For the final integrated applicatio
 
 The pinned Garlic main loop takes queued API jobs before it dispatches the current frame's controller input. The Workbench overlay is therefore able to keep the API queue serviced while its screen is open; it must not add an early return before the existing `api_take()` block.
 
-The next integration layer should be a dedicated Workbench agent worker:
+The remaining transport/UI integration should use a dedicated Workbench agent worker:
 
 1. The Workbench prompt/editor owns the user task and selected workspace.
 2. A worker thread sends a non-streaming `/v1/chat/completions` request with `parallel_tool_calls: false`. It must never block the main UI thread.
 3. The existing Garlic main loop services the request through its normal API queue and keeps the already-loaded model as the sole inference owner.
-4. The worker parses the response and validates call IDs. It posts each call to a bounded main-thread command queue; the UI/model-owning thread validates the function name and JSON arguments, invokes `wb_tools_dispatch()`, and returns the bounded result to the worker. The worker must never mutate the proposal store directly while the UI can inspect or apply it.
+4. The worker parses the response with `wb_agent_parse_completion()`. For a tool call, it posts the parsed bounded call to a main-thread command queue; the owner thread invokes `wb_agent_execute_reply()` and returns the assistant/tool messages to the worker. The worker must never mutate the proposal store directly while the UI can inspect or apply it.
 5. It appends the assistant `tool_calls` message and matching `role: "tool"` result messages, then submits the next turn. Stop after a small fixed number of tool rounds (initially 8), on cancellation, or on an API error.
 6. Once the model returns a final answer, the worker posts the result and pending proposal IDs back to the Workbench UI. Apply/Discard stays on the UI thread and is never an AI tool.
 
