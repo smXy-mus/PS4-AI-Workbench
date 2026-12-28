@@ -149,6 +149,22 @@ static int object_get(Json *j, Value object, const char *key, Value *out) {
     return 0;
 }
 
+static int array_empty(Json *j, Value array) {
+    Json q = *j;
+    if (array.type != 'a') return 0;
+    q.pos = array.start + 1; ws(&q);
+    return q.pos < array.end && q.p[q.pos] == ']';
+}
+
+static int array_has_second(Json *j, Value array) {
+    Json q = *j; Value first;
+    if (array.type != 'a') return 0;
+    q.pos = array.start + 1;
+    if (!value(&q, &first, 0)) return 0;
+    ws(&q);
+    return q.pos < array.end && q.p[q.pos] == ',';
+}
+
 static int array_first(Json *j, Value array, Value *out) {
     Json q = *j;
     if (array.type != 'a') return 0;
@@ -210,7 +226,9 @@ int wb_agent_parse_completion(const char *json, size_t length, WbAgentReply *rep
         if (!copy_string(&j, content, reply->content, sizeof(reply->content), 1)) return 0;
     } else if (content.type != 'p' || content.end - content.start != 4 || memcmp(json + content.start, "null", 4)) return 0;
     if (!object_get(&j, message, "tool_calls", &calls)) return 1;
-    if (calls.type != 'a' || !array_first(&j, calls, &call) || call.type != 'o') return 0;
+    if (calls.type != 'a') return 0;
+    if (array_empty(&j, calls)) return 1;
+    if (array_has_second(&j, calls) || !array_first(&j, calls, &call) || call.type != 'o') return 0;
     if (!object_get(&j, call, "id", &id) || !copy_string(&j, id, reply->calls[0].id, sizeof(reply->calls[0].id), 1) ||
         !object_get(&j, call, "function", &fn) || fn.type != 'o' ||
         !object_get(&j, fn, "name", &name) || !copy_string(&j, name, reply->calls[0].name, sizeof(reply->calls[0].name), 0) ||
@@ -335,7 +353,7 @@ int wb_agent_append_message(const char *messages_json, const char *message_json,
     if (!value(&j, &array, 0) || array.type != 'a') return 0;
     j.p = message_json; j.n = strlen(message_json); j.pos = 0;
     if (!value(&j, &message, 0) || message.type != 'o') return 0;
-    if (array.end - array.start > 2) out[n - 1] = ',';
+    if (!array_empty(&j, array)) out[n - 1] = ',';
     else out[n - 1] = 0;
     strcat(out, message_json);
     strcat(out, "]");
