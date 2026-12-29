@@ -38,8 +38,12 @@ WbModelResult wb_model_backend_get_info(WbModelBackend *backend,
     if (!backend->initialized || backend->completion_active)
         return WB_MODEL_INVALID_STATE;
     memset(info, 0, sizeof(*info));
-    return backend->ops->get_model_info(backend->context, info) == 0
-               ? WB_MODEL_OK : WB_MODEL_BACKEND_ERROR;
+    if (backend->ops->get_model_info(backend->context, info) != 0)
+        return WB_MODEL_BACKEND_ERROR;
+    info->backend_name[WB_MODEL_BACKEND_NAME_MAX - 1] = '\\0';
+    info->model_name[WB_MODEL_INFO_NAME_MAX - 1] = '\\0';
+    info->model_revision[WB_MODEL_INFO_REVISION_MAX - 1] = '\\0';
+    return WB_MODEL_OK;
 }
 
 WbModelResult wb_model_backend_begin(WbModelBackend *backend,
