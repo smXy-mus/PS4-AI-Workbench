@@ -329,46 +329,52 @@ static void wb_run_local_agent_task(const char *task) {
     size_t catalog_length = 0;
     uint8_t *catalog_bytes = NULL;
     char *catalog = NULL, *tools = NULL;
+    const char *tools_json = "[]";
     char answer[WB_AGENT_CONTENT_MAX] = {0};
     unsigned rounds = 0;
     WbWorkspace *workspace = wb_app_workspace();
-    WbProposalStore *proposals = wb_app_proposals();
+    WbProposalStore *proposals = workspace ? wb_app_proposals() : NULL;
     WbLocalAgentContext context = {workspace, proposals};
     WbAgentSessionConfig config;
     WbAgentSessionResult result = WB_AGENT_SESSION_INVALID_REPLY;
 
-    if (!task || !task[0] || !workspace || !proposals) {
-        wb_app_set_agent_result("Open the Workbench workspace and submit a task again.", 0, 0);
+    if (!task || !task[0]) {
+        wb_app_set_agent_result("Enter a task and submit it again.", 0, 0);
         return;
     }
-    catalog_bytes = read_all(ASSETS "/workbench_tools.json", &catalog_length);
-    if (!catalog_bytes || !catalog_length || catalog_length > 65536) {
+    /* General assistant turns remain available without a workspace. Only
+     * attach filesystem tools when the explorer has an active workspace. */
+    if (workspace && proposals) {
+        catalog_bytes = read_all(ASSETS "/workbench_tools.json", &catalog_length);
+        if (!catalog_bytes || !catalog_length || catalog_length > 65536) {
+            free(catalog_bytes);
+            wb_app_set_agent_result("The local tool catalog is missing or invalid.", 0, 0);
+            return;
+        }
+        catalog = (char *)malloc(catalog_length + 1);
+        tools = (char *)malloc(65536);
+        if (!catalog || !tools) {
+            free(catalog_bytes); free(catalog); free(tools);
+            wb_app_set_agent_result("Not enough memory to start the local agent.", 0, 0);
+            return;
+        }
+        memcpy(catalog, catalog_bytes, catalog_length);
+        catalog[catalog_length] = 0;
         free(catalog_bytes);
-        wb_app_set_agent_result("The local tool catalog is missing or invalid.", 0, 0);
-        return;
-    }
-    catalog = (char *)malloc(catalog_length + 1);
-    tools = (char *)malloc(65536);
-    if (!catalog || !tools) {
-        free(catalog_bytes); free(catalog); free(tools);
-        wb_app_set_agent_result("Not enough memory to start the local agent.", 0, 0);
-        return;
-    }
-    memcpy(catalog, catalog_bytes, catalog_length);
-    catalog[catalog_length] = 0;
-    free(catalog_bytes);
-    if (!wb_agent_extract_tools(catalog, tools, 65536)) {
-        free(catalog); free(tools);
-        wb_app_set_agent_result("The local tool catalog could not be parsed.", 0, 0);
-        return;
+        if (!wb_agent_extract_tools(catalog, tools, 65536)) {
+            free(catalog); free(tools);
+            wb_app_set_agent_result("The local tool catalog could not be parsed.", 0, 0);
+            return;
+        }
+        tools_json = tools;
     }
     memset(&config, 0, sizeof(config));
     config.transport = wb_local_agent_transport;
-    config.dispatch = wb_local_agent_dispatch;
+    config.dispatch = (workspace && proposals) ? wb_local_agent_dispatch : NULL;
     config.cancelled = wb_local_agent_cancelled;
     config.context = &context;
     config.model = api_model();
-    config.tools_json = tools;
+    config.tools_json = tools_json;
     config.system_prompt = system_prompt;
     config.user_task = task;
     config.max_tokens = 1024;
