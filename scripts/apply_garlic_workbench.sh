@@ -61,7 +61,7 @@ if grep -q 'start_turn(wb_task)' "$CHAT/main.c"; then
   exit 4
 fi
 
-printf '%s\\n' "PS4 AI Workbench overlay: workspace filesystem + native explorer UI" \
+printf '%s\n' "PS4 AI Workbench overlay: workspace filesystem + native explorer UI" \
   "Workbench source revision: $(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)" \
   "Garlic base revision: $(git -C "$UPSTREAM" rev-parse HEAD)" > "$CHAT/WORKBENCH_OVERLAY.txt"
 
