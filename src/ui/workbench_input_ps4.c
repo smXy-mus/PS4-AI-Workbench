@@ -56,6 +56,11 @@ unsigned wb_ps4_keyboard_poll(void) {
     if (ctrl) {
         for (int i = 0; i < state.nkeys; ++i) {
             unsigned key = state.keycodes[i];
+            if (key == ORBIS_KEYBOARD_KEY_RETURN && key < 256 && !key_was_down[key])
+                pressed |= WB_INPUT_CTRL_ENTER;
+        }
+        for (int i = 0; i < state.nkeys; ++i) {
+            unsigned key = state.keycodes[i];
             if (key >= 256 || key_was_down[key]) continue;
             switch (key) {
                 case 22: pressed |= WB_INPUT_CTRL_S; break; /* S */
