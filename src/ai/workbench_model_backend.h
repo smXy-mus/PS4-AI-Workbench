@@ -63,6 +63,7 @@ typedef struct {
     void (*shutdown)(void *context);
 } WbModelBackendOps;
 
+/* Zero-initialize this structure before the first initialize() call. */
 typedef struct {
     const WbModelBackendOps *ops;
     void *context;
