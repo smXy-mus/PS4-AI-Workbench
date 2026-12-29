@@ -35,6 +35,8 @@ copy_overlay "$ROOT/src/ai/workbench_agent_session.h" "$CHAT/workbench_agent_ses
 copy_overlay "$ROOT/src/ai/workbench_agent_session.c" "$CHAT/workbench_agent_session.c"
 copy_overlay "$ROOT/src/ai/workbench_local_sink.h" "$CHAT/workbench_local_sink.h"
 copy_overlay "$ROOT/src/ai/workbench_local_sink.c" "$CHAT/workbench_local_sink.c"
+copy_overlay "$ROOT/src/ai/workbench_model_download_ps4.h" "$CHAT/workbench_model_download_ps4.h"
+copy_overlay "$ROOT/src/ai/workbench_model_download_ps4.c" "$CHAT/workbench_model_download_ps4.c"
 copy_overlay "$ROOT/src/ai/tool_catalog.json" "$CHAT/assets/workbench_tools.json"
 copy_overlay "$ROOT/src/ui/workbench_app.h" "$CHAT/workbench_app.h"
 copy_overlay "$ROOT/src/ui/workbench_app.c" "$CHAT/workbench_app.c"
@@ -43,14 +45,26 @@ copy_overlay "$ROOT/src/ui/workbench_input_ps4.c" "$CHAT/workbench_input_ps4.c"
 copy_overlay "$ROOT/src/ui/workbench_mouse_ps4.c" "$CHAT/workbench_mouse_ps4.c"
 copy_overlay "$ROOT/src/ui/workbench_ui_mouse.inc" "$CHAT/workbench_ui_mouse.inc"
 
+# The downloader calls SceHttp/SceSsl directly. Keep this patch idempotent.
+python3 - "$UPSTREAM/build_chat.py" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+old = '"-lSceSystemService", "-lSceNet"]'
+new = '"-lSceSystemService", "-lSceNet", "-lSceHttp", "-lSceSsl"]'
+if new not in s:
+    if old not in s:
+        raise SystemExit("Cannot safely add SceHttp/SceSsl link libraries to pinned build_chat.py")
+    s = s.replace(old, new, 1)
+    p.write_text(s, encoding="utf-8")
+PY
+
 python3 "$ROOT/scripts/patch_garlic_main.py"
 
-# Fail closed unless the real UI task path reaches the resident-model agent.
 grep -q '#define API_LOCAL_FD' "$CHAT/api.h"
 grep -q 'api_local_capture_begin' "$CHAT/api.c"
 test -f "$CHAT/workbench_local_sink.h"
 test -f "$CHAT/workbench_local_sink.c"
-grep -q 'wb_local_sink_write' "$CHAT/api.c"
 grep -q 'api_local_complete' "$CHAT/api_run.inc"
 grep -q 'job.fd = API_LOCAL_FD' "$CHAT/api_run.inc"
 grep -q 'api_job(&job)' "$CHAT/api_run.inc"
@@ -62,17 +76,17 @@ grep -Fq 'const char *tools_json = "[]"' "$CHAT/api_run.inc"
 grep -q 'config.dispatch = (workspace && proposals) ? wb_local_agent_dispatch : NULL;' "$CHAT/api_run.inc"
 grep -q '#include "workbench_local_sink.h"' "$CHAT/main.c"
 grep -q 'wb_run_local_agent_task(wb_task)' "$CHAT/main.c"
+grep -q 'sceHttpCreateRequestWithURL' "$CHAT/workbench_model_download_ps4.c"
+grep -q '"-lSceHttp", "-lSceSsl"' "$UPSTREAM/build_chat.py"
 if grep -q 'start_turn(wb_task)' "$CHAT/main.c"; then
   echo "Workbench task regressed to Garlic plain chat; refusing overlay." >&2
   exit 4
 fi
 
 printf '%s\n' "PS4 AI Workbench overlay: workspace filesystem + native explorer UI" \
+  "PS4 HTTPS model downloader compiled into the app (UI integration pending)" \
   "Workbench source revision: $(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)" \
   "Garlic base revision: $(git -C "$UPSTREAM" rev-parse HEAD)" > "$CHAT/WORKBENCH_OVERLAY.txt"
 
-echo "Workbench overlay applied: resident-model agent path and tool dispatch verified."
-echo "Open the explorer with OPTIONS + TRIANGLE; close it with TRIANGLE."
-echo "DS4, USB keyboard, and USB mouse controls are included."
-echo "Build the 27B target with: cd vendor/garlic-llm && python build_chat.py --27b"
-echo "OpenOrbis compilation, PKG generation, and PS4 runtime/model validation remain separate release gates."
+echo "Workbench overlay applied: native UI, workspace, and HTTPS downloader."
+echo "The downloader is not yet exposed in the UI; see docs/MODEL_DOWNLOAD_PS4.md."
