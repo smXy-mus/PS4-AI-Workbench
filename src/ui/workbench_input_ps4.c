@@ -1,5 +1,7 @@
 #include "workbench_input_ps4.h"
 
+#include <stdbool.h>
+
 #include <orbis/Keyboard.h>
 #include <orbis/Sysmodule.h>
 #include <orbis/UserService.h>
