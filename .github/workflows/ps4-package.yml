@@ -35,12 +35,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          root="$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/OpenOrbis/PS4Toolchain"
-          mkdir -p "$root"
+          toolchain="$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain"
+          mkdir -p "$toolchain"
           curl -fL --retry 3 \
-            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/v0.5.4.tar.gz \
+            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \
             -o /tmp/openorbis.tar.gz
-          tar -xzf /tmp/openorbis.tar.gz -C "$root"
+          echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  /tmp/openorbis.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/openorbis.tar.gz -C "$toolchain"
+          root="$toolchain/OpenOrbis/PS4Toolchain"
           chmod +x "$root"/bin/linux/* || true
           test -x "$root/bin/linux/create-gp4"
           test -x "$root/bin/linux/PkgTool.Core"
