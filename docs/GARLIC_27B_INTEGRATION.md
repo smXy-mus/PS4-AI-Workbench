@@ -129,3 +129,27 @@ The Workbench now has a first user-facing bridge into Garlic's resident model lo
 - No HTTP request, loopback socket, LAN listener, companion process, or second model copy is involved.
 
 This is the first inference connection, not yet the complete agent integration. The submitted task currently runs as an ordinary Garlic chat turn. Workspace context injection, model tool-call parsing/dispatch into the Workbench proposal store, task progress UI, and safe return to the workspace remain separate follow-up work. The queue is single-slot; a second task cannot overwrite a pending task. The model runtime and PS4 build still require verification against the pinned upstream checkout and target firmware.
+
+## Local tool-loop integration boundary (pinned Garlic 1.23)
+
+A second inspection of the pinned source establishes that Garlic already has native Qwen tool-call support inside its inference path:
+
+- api_run.inc recognizes the model's <tool_call> / </tool_call> token IDs while generating, withholds call text from ordinary streamed output, and parses completed calls through api_parse_tool_calls().
+- api_proto.h defines ChatRequest, ApiToolCall, api_chat_parse_pool(), api_parse_tool_calls(), and the completion JSON writer. The parser uses tool schemas to preserve string, number, boolean, and object argument types.
+- api_job(ApiJob*) owns prompt construction, context/cache handling, the call to api_turn(), token generation, and final completion serialization. It currently assumes an HTTP file descriptor for cancellation checks and output.
+- main.c's ordinary start_turn() / generate_one() path does not currently install tool schemas or dispatch <tool_call> blocks. A normal chat turn from Workbench therefore does not activate tools.
+
+### Required production change
+
+Refactor the Garlic request runner into a transport-neutral main-thread function, rather than making Workbench call the HTTP server or creating a fake loopback client:
+
+1. Split api_job() into request execution and output delivery. The execution core accepts a validated request body / parsed request and returns a bounded completion result through a callback or result structure.
+2. Keep api_turn(), api_read_prompt(), engine_run(), token/cache management, api_parse_tool_calls(), and single-thread model ownership inside Garlic's existing main thread.
+3. Make the HTTP adapter a thin wrapper around the execution core. It retains current socket cancellation and HTTP response behavior.
+4. Add a Workbench adapter that invokes the same execution core directly with no socket, listener, HTTP request, or network library. It receives the completion structure directly.
+5. For a tool call, use the existing Workbench protocol parser and wb_agent_execute_reply() to validate and dispatch exactly one allowlisted call. Append the assistant tool-call message and matching tool result to the bounded conversation, then invoke the core again. Stop after WB_AGENT_MAX_ROUNDS, cancellation, invalid response, or a hard buffer/context limit.
+6. Use the active workspace only when it is open. Model-only chat must run with an empty tool list and no workspace dependency.
+7. Keep write operations as staged proposals. The model must never apply a proposal directly; the user approves it in the existing diff review screen.
+8. Add host tests for the transport-neutral result adapter and PS4 build tests for the patched Garlic source. Do not claim local tool calling works until a real Garlic build exercises a read call, a staged write proposal, a returned tool result, and a final assistant answer.
+
+This refactor reuses Garlic's actual model/tool token handling and avoids a second inference engine. The existing WbAgentSession remains a host-testable protocol/session abstraction; its HTTP-style transport callback is not itself the production PS4 transport.
