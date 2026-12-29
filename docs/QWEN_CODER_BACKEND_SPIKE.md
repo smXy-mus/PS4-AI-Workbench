@@ -152,7 +152,7 @@ The first backend-neutral contract slice is now present in `src/ai/workbench_mod
 - explicit state checks prevent overlapping requests and polling after completion;
 - model metadata includes file size, estimated runtime memory, context length, and capability flags;
 - the contract keeps runtime ownership behind callbacks and does not expose llama.cpp or Garlic internals to UI/workspace code;
-- a fake backend test covers initialization, metadata, pending/completed output, invalid transitions, cancellation, and shutdown.
+- fake-backend tests cover initialization, metadata, pending/completed output, invalid transitions, cancellation, shutdown, and defensive NUL-termination when a callback returns unterminated metadata or output.
 
 This is an interface and lifecycle test only. It is **not** a Qwen runtime, GGUF loader, llama.cpp integration, PS4 cross-build, or console proof. Garlic remains unchanged.
 
