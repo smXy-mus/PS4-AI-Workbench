@@ -14,6 +14,10 @@ typedef struct {
     int poll_error;
     int unterminated_info;
     int unterminated_output;
+    int initialize_error;
+    int info_error;
+    int begin_error;
+    int cancel_error;
 } FakeModel;
 
 static int fake_initialize(void *ctx, const char *path, const char *options)
@@ -22,12 +26,13 @@ static int fake_initialize(void *ctx, const char *path, const char *options)
     assert(path && strcmp(path, "/models/fake.gguf") == 0);
     (void)options;
     m->initialized++;
-    return 0;
+    return m->initialize_error ? -1 : 0;
 }
 
 static int fake_info(void *ctx, WbModelInfo *info)
 {
     FakeModel *m = (FakeModel *)ctx;
+    if (m->info_error) return -1;
     if (m->unterminated_info) {
         memset(info->backend_name, 'B', sizeof(info->backend_name));
         memset(info->model_name, 'M', sizeof(info->model_name));
@@ -45,6 +50,7 @@ static int fake_begin(void *ctx, const WbModelCompletionRequest *request)
 {
     FakeModel *m = (FakeModel *)ctx;
     assert(request->max_tokens == 32);
+    if (m->begin_error) return -1;
     m->active = 1;
     return 0;
 }
@@ -86,8 +92,9 @@ static int fake_poll(void *ctx, char *out, size_t cap, WbModelPollState *state)
 static int fake_cancel(void *ctx)
 {
     FakeModel *m = (FakeModel *)ctx;
-    m->active = 0;
     m->cancels++;
+    if (m->cancel_error) return -1;
+    m->active = 0;
     return 0;
 }
 
@@ -111,6 +118,11 @@ int main(void)
     char output[16];
 
     assert(wb_model_backend_get_info(&backend, &info) == WB_MODEL_INVALID_STATE);
+    fake.initialize_error = 1;
+    assert(wb_model_backend_initialize(&backend, &ops, &fake,
+                                       "/models/fake.gguf", "{}") == WB_MODEL_BACKEND_ERROR);
+    assert(backend.initialized == 0 && backend.ops == NULL);
+    fake.initialize_error = 0;
     assert(wb_model_backend_initialize(&backend, &ops, &fake,
                                        "/models/fake.gguf", "{}") == WB_MODEL_OK);
     assert(wb_model_backend_initialize(&backend, &ops, &fake,
@@ -119,6 +131,10 @@ int main(void)
     assert(strcmp(info.backend_name, "fake") == 0);
     assert(info.context_tokens == 2048);
 
+    fake.info_error = 1;
+    assert(wb_model_backend_get_info(&backend, &info) == WB_MODEL_BACKEND_ERROR);
+    fake.info_error = 0;
+
     fake.unterminated_info = 1;
     assert(wb_model_backend_get_info(&backend, &info) == WB_MODEL_OK);
     assert(info.backend_name[WB_MODEL_BACKEND_NAME_MAX - 1] == '\0');
@@ -126,6 +142,10 @@ int main(void)
     assert(info.model_revision[WB_MODEL_INFO_REVISION_MAX - 1] == '\0');
     fake.unterminated_info = 0;
 
+    fake.begin_error = 1;
+    assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_BACKEND_ERROR);
+    assert(backend.completion_active == 0);
+    fake.begin_error = 0;
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_INVALID_STATE);
     assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_OK);
@@ -142,13 +162,17 @@ int main(void)
     assert(strlen(output) == sizeof(output) - 1);
 
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
+    fake.cancel_error = 1;
+    assert(wb_model_backend_cancel(&backend) == WB_MODEL_BACKEND_ERROR);
+    assert(backend.completion_active == 1);
+    fake.cancel_error = 0;
     assert(wb_model_backend_cancel(&backend) == WB_MODEL_OK);
-    assert(fake.cancels == 1);
+    assert(fake.cancels == 2);
 
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
     fake.invalid_poll_state = 1;
     assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_BACKEND_ERROR);
-    assert(fake.cancels == 2 && backend.completion_active == 0);
+    assert(fake.cancels == 4 && backend.completion_active == 0);
 
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
     fake.poll_error = 1;
@@ -157,7 +181,7 @@ int main(void)
 
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
     wb_model_backend_shutdown(&backend);
-    assert(fake.cancels == 4);
+    assert(fake.cancels == 5);
     assert(fake.shutdowns == 1);
     assert(backend.initialized == 0 && backend.ops == NULL);
 
