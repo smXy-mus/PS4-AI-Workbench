@@ -41,3 +41,19 @@ int wb_local_sink_finish(WbLocalSink *sink, size_t *written) {
     sink->overflow = 0;
     return ok;
 }
+
+int wb_local_sink_strip_http_headers(char *buffer, size_t capacity, size_t *length) {
+    size_t i, body_length;
+    if (!buffer || !length || !capacity || *length >= capacity) return 0;
+    if (buffer[*length] != '\0') return 0;
+    for (i = 0; i + 3 < *length; ++i) {
+        if (buffer[i] == '\r' && buffer[i + 1] == '\n' &&
+            buffer[i + 2] == '\r' && buffer[i + 3] == '\n') break;
+    }
+    if (i + 3 >= *length) return 0;
+    body_length = *length - (i + 4);
+    memmove(buffer, buffer + i + 4, body_length);
+    buffer[body_length] = '\0';
+    *length = body_length;
+    return 1;
+}
