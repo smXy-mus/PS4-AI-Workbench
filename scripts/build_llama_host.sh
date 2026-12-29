@@ -19,12 +19,22 @@ git -C "${SOURCE_DIR}" submodule update --init --recursive
 cmake -S "${SOURCE_DIR}" -B "${BUILD_DIR}" \
     -DCMAKE_BUILD_TYPE=Release \
     -DGGML_NATIVE=OFF \
+    -DGGML_SSE42=OFF \
+    -DGGML_AVX=OFF \
+    -DGGML_AVX2=OFF \
+    -DGGML_BMI2=OFF \
+    -DGGML_FMA=OFF \
+    -DGGML_F16C=OFF \
+    -DGGML_LLAMAFILE=OFF \
+    -DGGML_OPENMP=OFF \
     -DGGML_CUDA=OFF \
     -DGGML_METAL=OFF \
     -DGGML_VULKAN=OFF \
     -DGGML_SYCL=OFF \
     -DLLAMA_BUILD_TESTS=OFF \
-    -DLLAMA_BUILD_SERVER=OFF
+    -DLLAMA_BUILD_EXAMPLES=OFF \
+    -DLLAMA_BUILD_APP=OFF \
+    -DLLAMA_BUILD_SERVER=ON
 
 cmake --build "${BUILD_DIR}" --config Release --parallel "${BUILD_JOBS:-2}" --target llama-cli
 "${BUILD_DIR}/bin/llama-cli" --version
