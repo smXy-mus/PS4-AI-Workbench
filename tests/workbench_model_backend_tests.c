@@ -12,6 +12,8 @@ typedef struct {
     int polls;
     int invalid_poll_state;
     int poll_error;
+    int unterminated_info;
+    int unterminated_output;
 } FakeModel;
 
 static int fake_initialize(void *ctx, const char *path, const char *options)
@@ -25,9 +27,15 @@ static int fake_initialize(void *ctx, const char *path, const char *options)
 
 static int fake_info(void *ctx, WbModelInfo *info)
 {
-    (void)ctx;
-    strcpy(info->backend_name, "fake");
-    strcpy(info->model_name, "test-model");
+    FakeModel *m = (FakeModel *)ctx;
+    if (m->unterminated_info) {
+        memset(info->backend_name, 'B', sizeof(info->backend_name));
+        memset(info->model_name, 'M', sizeof(info->model_name));
+        memset(info->model_revision, 'R', sizeof(info->model_revision));
+    } else {
+        strcpy(info->backend_name, "fake");
+        strcpy(info->model_name, "test-model");
+    }
     info->context_tokens = 2048;
     info->capabilities = WB_MODEL_CAP_CHAT | WB_MODEL_CAP_CANCELLATION;
     return 0;
@@ -48,6 +56,13 @@ static int fake_poll(void *ctx, char *out, size_t cap, WbModelPollState *state)
     if (m->poll_error) {
         m->poll_error = 0;
         return -1;
+    }
+    if (m->unterminated_output) {
+        memset(out, 'X', cap);
+        *state = WB_MODEL_POLL_COMPLETE;
+        m->active = 0;
+        m->unterminated_output = 0;
+        return 0;
     }
     if (m->invalid_poll_state) {
         m->invalid_poll_state = 0;
@@ -104,6 +119,13 @@ int main(void)
     assert(strcmp(info.backend_name, "fake") == 0);
     assert(info.context_tokens == 2048);
 
+    fake.unterminated_info = 1;
+    assert(wb_model_backend_get_info(&backend, &info) == WB_MODEL_OK);
+    assert(info.backend_name[WB_MODEL_BACKEND_NAME_MAX - 1] == '\0');
+    assert(info.model_name[WB_MODEL_INFO_NAME_MAX - 1] == '\0');
+    assert(info.model_revision[WB_MODEL_INFO_REVISION_MAX - 1] == '\0');
+    fake.unterminated_info = 0;
+
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_INVALID_STATE);
     assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_OK);
@@ -111,6 +133,13 @@ int main(void)
     assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_OK);
     assert(state == WB_MODEL_POLL_COMPLETE && strcmp(output, "lo") == 0);
     assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_INVALID_STATE);
+
+    assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
+    fake.unterminated_output = 1;
+    assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_OK);
+    assert(state == WB_MODEL_POLL_COMPLETE);
+    assert(output[sizeof(output) - 1] == '\0');
+    assert(strlen(output) == sizeof(output) - 1);
 
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
     assert(wb_model_backend_cancel(&backend) == WB_MODEL_OK);
