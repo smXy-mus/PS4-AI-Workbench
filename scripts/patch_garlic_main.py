@@ -188,7 +188,8 @@ old_send = """int api_send(int fd, const char* p, size_t n) {
     while (n) {"""
 new_send = """int api_send(int fd, const char* p, size_t n) {
     if (fd == API_LOCAL_FD) {
-        if (!api_local_out || n > api_local_capacity - api_local_length) {
+        if (!api_local_out || api_local_length >= api_local_capacity ||
+            n > api_local_capacity - api_local_length - 1) {
             api_local_overflow = 1;
             return -1;
         }
@@ -287,6 +288,12 @@ for header in ('#include "workbench_agent_session.h"', '#include "workbench_agen
         if text.count(anchor) != 1:
             raise SystemExit("Cannot safely locate Workbench include for agent headers")
         text = text.replace(anchor, anchor + "\n" + header, 1)
+
+if "static void wb_run_local_agent_task(const char *task);" not in text:
+    agent_header = '#include "workbench_agent_protocol.h"'
+    if text.count(agent_header) != 1:
+        raise SystemExit("Cannot safely locate agent header for task runner prototype")
+    text = text.replace(agent_header, agent_header + "\nstatic void wb_run_local_agent_task(const char *task);", 1)
 
 # Replace the old plain-chat task handoff with the real local Garlic tool loop.
 old_task = """                    api_console_busy(1);
