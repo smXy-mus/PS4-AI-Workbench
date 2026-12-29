@@ -45,6 +45,8 @@ copy_overlay "$ROOT/src/ui/workbench_input_ps4.c" "$CHAT/workbench_input_ps4.c"
 copy_overlay "$ROOT/src/ui/workbench_mouse_ps4.c" "$CHAT/workbench_mouse_ps4.c"
 copy_overlay "$ROOT/src/ui/workbench_ui_mouse.inc" "$CHAT/workbench_ui_mouse.inc"
 
+python3 "$ROOT/scripts/patch_garlic_main.py"
+
 # The downloader calls SceHttp/SceSsl directly. Keep this patch idempotent.
 python3 - "$UPSTREAM/build_chat.py" <<'PY'
 import pathlib, sys
@@ -59,7 +61,6 @@ if new not in s:
     p.write_text(s, encoding="utf-8")
 PY
 
-python3 "$ROOT/scripts/patch_garlic_main.py"
 
 grep -q '#define API_LOCAL_FD' "$CHAT/api.h"
 grep -q 'api_local_capture_begin' "$CHAT/api.c"
