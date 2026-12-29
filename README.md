@@ -23,6 +23,7 @@ Implemented on `workbench-gui`:
 - Callback-driven agent session state machine with an eight-request limit, cancellation checks, and bounded heap buffers.
 - Same-process adapter that invokes Garlic's existing `api_job()` on its model-owning thread and captures the response in a bounded memory sink; no HTTP listener, socket, worker, loopback, or second model.
 - Ctrl+Enter task submission, selected-file context injection, Garlic generation progress rendering, Circle cancellation, and final-answer preview.
+- Standalone offline assistant home with general chat independent of an open workspace, plus Ctrl+E switching to the file explorer.
 - Native explorer, bounded text preview, manual text editing, backup-protected save, and one-step undo/redo.
 - DualShock 4 controls, USB keyboard shortcuts, and native USB mouse pointer/click/wheel support.
 - Workspace root: `/data/workbench`.
@@ -31,7 +32,7 @@ Host CI currently stages the overlay twice to check idempotence, verifies that G
 
 ## Not yet beta-ready
 
-- No standalone assistant home/chat view independent of the explorer yet; the current task composer is hosted inside the Workbench explorer.
+- Conversation history is currently in-memory for the active app session; persistence, resume/delete/export controls, and a dedicated multi-turn history browser remain unfinished.
 - No persistent local conversation history, resume/delete/export controls, or per-file progress/status.
 - Host CI does not compile the patched Garlic application with OpenOrbis; the full target build remains unverified.
 - No installable PKG has been built and no console launch/input test has been completed.
