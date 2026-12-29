@@ -7,6 +7,7 @@ typedef int (*WbKeyboardFn)(char *out, int max, int edit);
 
 void wb_app_toggle(void);
 int wb_app_active(void);
+void wb_app_set_agent_result(const char *result, int ok, unsigned rounds);
 void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard);
 void wb_app_draw(void);
 /* Returns and clears a queued natural-language task for Garlic's resident model. */
