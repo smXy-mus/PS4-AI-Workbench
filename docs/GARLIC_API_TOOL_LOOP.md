@@ -33,13 +33,13 @@ This document describes the pinned HTTP protocol for host tests and optional dia
 
 ## Current code boundary
 
-`src/ai/workbench_tools.c` implements the allowlisted JSON dispatcher and is included by the Garlic overlay script. Host tests exercise recursive listing, bounded reads, literal search, proposal staging, traversal rejection, and unknown-tool rejection. `src/ai/workbench_agent_protocol.c` now parses one non-streaming Garlic completion, extracts one bounded tool call, formats the assistant `tool_calls` plus matching `role: tool` messages, builds the initial system/user messages, appends follow-up messages, and builds bounded non-streaming request JSON with `parallel_tool_calls: false`. It extracts the `tools` array from the catalog packaged at `/app0/assets/workbench_tools.json`. `wb_agent_execute_reply()` connects a parsed call to `wb_tools_dispatch()` on the workspace-owning thread; the host test verifies that a create-file call stages a proposal without creating the destination file. The remaining integration task is the asynchronous request/response transport and UI task lifecycle. Do not implement this by making a blocking loopback HTTP request from Garlic's own model thread: the API server schedules inference on that same main thread.
+`src/ai/workbench_tools.c` implements the allowlisted JSON dispatcher and is included by the Garlic overlay script. Host tests exercise recursive listing, bounded reads, literal search, proposal staging, traversal rejection, and unknown-tool rejection. `src/ai/workbench_agent_protocol.c` now parses one non-streaming Garlic completion, extracts one bounded tool call, formats the assistant `tool_calls` plus matching `role: tool` messages, builds the initial system/user messages, appends follow-up messages, and builds bounded non-streaming request JSON with `parallel_tool_calls: false`. It extracts the `tools` array from the catalog packaged at `/app0/assets/workbench_tools.json`. `wb_agent_execute_reply()` connects a parsed call to `wb_tools_dispatch()` on the workspace-owning thread; the host test verifies that a create-file call stages a proposal without creating the destination file. The in-process Workbench adapter now calls the existing Garlic request runner directly through a bounded memory sink on that same model-owning thread. The UI task/result path is connected; actual model/tool behavior and PS4 runtime remain unverified.
 
 ## Bounded session core
 
 `workbench_agent_session.c` now owns the bounded request/tool/follow-up state machine independently of Garlic's UI and socket layer. It allocates its large JSON buffers on the heap, makes at most eight model requests, checks cancellation between transport and dispatch stages, rejects malformed/oversized completions, and returns the final assistant text separately from staged proposals. Transport and dispatch are injected callbacks so host tests can exercise the orchestration without a PS4 socket or model.
 
-This is not yet the PS4 network integration: the transport callback still needs a dedicated worker implementation, and the dispatch callback must synchronously hand work to the Garlic main/UI thread before touching the proposal store. Do not wire a blocking loopback request into the Garlic model thread. The session module is safe to use only when those callback ownership rules are honored.
+This session is now wired to the in-process Garlic adapter. Its transport callback runs synchronously on the model-owning thread; its dispatch callback uses the same thread to access the workspace/proposal store. No worker or network request is involved. The session module is safe to use only when those callback ownership rules are honored.
 
 ## Failure handling
 
@@ -62,7 +62,7 @@ The pinned Garlic main loop takes queued API jobs before it dispatches the curre
 
 The overlay patch now redirects `api_chat_begin()` and `api_chat_step()` rendering to the saved Workbench backdrop while the Workbench is active, so API inference does not replace the explorer with Garlic's chat screen. The main thread remains occupied by inference during that request; the live agent UI still needs a task/progress state and cancellation handoff.
 
-The remaining transport/UI integration should use a dedicated Workbench agent worker:
+The current Workbench integration deliberately does not use a worker. Its task runner calls the in-process adapter synchronously on Garlic's model-owning thread:
 
 1. The Workbench prompt/editor owns the user task and selected workspace.
 2. A worker thread sends a non-streaming `/v1/chat/completions` request with `parallel_tool_calls: false`. It must never block the main UI thread.
