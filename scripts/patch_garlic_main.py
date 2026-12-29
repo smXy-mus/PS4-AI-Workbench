@@ -159,7 +159,7 @@ if '#include "workbench_local_sink.h"' not in api_c_text:
     if api_c_text.count(api_include_anchor) != 1:
         raise SystemExit("Cannot safely add local sink include to Garlic api.c")
     api_c_text = api_c_text.replace(api_include_anchor,
-        api_include_anchor + '\\n#include "workbench_local_sink.h"', 1)
+        api_include_anchor + '\n#include "workbench_local_sink.h"', 1)
 api_c_globals = """static WbLocalSink api_local_sink;
 
 int api_local_capture_begin(char *out, size_t capacity) {
