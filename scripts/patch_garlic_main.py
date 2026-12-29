@@ -270,9 +270,9 @@ int api_local_complete(const char *request_json, char *response_json, size_t res
 }
 """
     # api_read is above api_job, so its cancellation flag needs a forward declaration there.
-    insert_anchor = "static int api_is_blank(const uint8_t* p, int n) {"
+    insert_anchor = "static int api_read(int fd, int from, int to, float temp) {"
     if api_run_text.count(insert_anchor) != 1:
-        raise SystemExit("Cannot safely locate api_run local flag declaration")
+        raise SystemExit("Cannot safely locate Garlic prompt reader for local flag declaration")
     api_run_text = api_run_text.replace(insert_anchor,
         "static int api_local_cancelled_flag;\n\n" + insert_anchor, 1)
     # Avoid a second tentative definition: the adapter block defines the same static object only once.
@@ -402,4 +402,5 @@ static void wb_run_local_agent_task(const char *task) {
 text = text.replace("print(\"Garlic main loop routes input to Workbench; API inference preserves Workbench rendering; mouse UI is installed.\")",
                     "print(\"Garlic Workbench uses the resident model through an in-process tool loop; no HTTP or socket transport is used.\")")
 
-print("Garlic main loop routes input to Workbench; API inference preserves Workbench rendering; mouse UI is installed.")
+main.write_text(text, encoding="utf-8")
+print("Garlic Workbench uses the resident model through an in-process tool loop; no HTTP or socket transport is used.")
