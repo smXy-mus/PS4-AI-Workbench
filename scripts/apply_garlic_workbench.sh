@@ -46,6 +46,13 @@ copy_overlay "$ROOT/src/ui/workbench_ui_mouse.inc" "$CHAT/workbench_ui_mouse.inc
 
 python3 "$ROOT/scripts/patch_garlic_main.py"
 
+# Fail closed if the in-process resident-model bridge was not applied.
+grep -q '#define API_LOCAL_FD' "$CHAT/api.h"
+grep -q 'api_local_capture_begin' "$CHAT/api.c"
+grep -q 'api_local_complete' "$CHAT/api_run.inc"
+grep -q 'wb_run_local_agent_task' "$CHAT/api_run.inc"
+grep -q 'wb_agent_session_run' "$CHAT/api_run.inc"
+
 printf '%s\n' "PS4 AI Workbench overlay: workspace filesystem + native explorer UI" \
   "Workbench source revision: $(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)" \
   "Garlic base revision: $(git -C "$UPSTREAM" rev-parse HEAD)" > "$CHAT/WORKBENCH_OVERLAY.txt"
@@ -55,4 +62,4 @@ echo "Open the explorer with OPTIONS + TRIANGLE; close it with TRIANGLE."
 echo "Browse folders with DS4 or USB keyboard arrows, Enter opens, Escape goes back, Square creates an empty file."
 echo "USB keyboard shortcuts: Ctrl+Z/Ctrl+Y undo/redo in preview. USB mouse: pointer, wheel, click-to-select, double-click-to-open."
 echo "Build the 27B target with: cd vendor/garlic-llm && python build_chat.py --27b"
-echo "Allowlisted file tools, bounded response protocol, and bounded agent session core are compiled into Garlic; PS4 network transport, UI task lifecycle, and device validation remain pending."
+echo "In-process Garlic inference and bounded tool loop are wired; host build/tests validate the overlay, while OpenOrbis PKG and PS4 device/model validation remain pending."
