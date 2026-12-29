@@ -40,9 +40,9 @@ WbModelResult wb_model_backend_get_info(WbModelBackend *backend,
     memset(info, 0, sizeof(*info));
     if (backend->ops->get_model_info(backend->context, info) != 0)
         return WB_MODEL_BACKEND_ERROR;
-    info->backend_name[WB_MODEL_BACKEND_NAME_MAX - 1] = '\\0';
-    info->model_name[WB_MODEL_INFO_NAME_MAX - 1] = '\\0';
-    info->model_revision[WB_MODEL_INFO_REVISION_MAX - 1] = '\\0';
+    info->backend_name[WB_MODEL_BACKEND_NAME_MAX - 1] = '\0';
+    info->model_name[WB_MODEL_INFO_NAME_MAX - 1] = '\0';
+    info->model_revision[WB_MODEL_INFO_REVISION_MAX - 1] = '\0';
     return WB_MODEL_OK;
 }
 
@@ -78,6 +78,12 @@ WbModelResult wb_model_backend_poll(WbModelBackend *backend, char *output,
         return WB_MODEL_BACKEND_ERROR;
     }
     output[output_capacity - 1] = '\0';
+    if (*state != WB_MODEL_POLL_PENDING &&
+        *state != WB_MODEL_POLL_COMPLETE && *state != WB_MODEL_POLL_FAILED) {
+        backend->completion_active = 0;
+        output[0] = '\0';
+        return WB_MODEL_BACKEND_ERROR;
+    }
     if (*state == WB_MODEL_POLL_COMPLETE || *state == WB_MODEL_POLL_FAILED)
         backend->completion_active = 0;
     return WB_MODEL_OK;
