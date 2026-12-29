@@ -101,7 +101,7 @@ replacement = """        uint32_t pressed = buttons & ~prev;
             continue;
         }
         if (generating) {"""
-if replacement not in text:
+if replacement not in text and "wb_app_handle(wb_buttons, keyboard)" not in text:
     if text.count(anchor) != 1:
         raise SystemExit("Cannot safely locate main-loop input dispatch")
     text = text.replace(anchor, replacement, 1)
@@ -110,7 +110,6 @@ required_main = (
     '#include "workbench_app.h"',
     "wb_app_handle(wb_buttons, keyboard)",
     "wb_app_take_task(wb_task, sizeof(wb_task))",
-    "start_turn(wb_task)",
     "if (wb_app_active()) {",
     "ui_backdrop_draw();",
     "wb_app_draw();",
@@ -311,6 +310,8 @@ if new_task not in text:
     if text.count(old_task) != 1:
         raise SystemExit("Cannot safely replace plain Garlic task handoff")
     text = text.replace(old_task, new_task, 1)
+if "wb_run_local_agent_task(wb_task)" not in text:
+    raise SystemExit("Local Workbench agent task runner was not installed")
 
 # The helper is placed in api_run.inc after api_job and uses the same-thread
 # transport adapter plus the already-main-thread-owned Workbench stores.
