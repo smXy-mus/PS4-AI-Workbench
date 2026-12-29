@@ -35,6 +35,7 @@ echo "Prediction limit: ${PREDICT_TOKENS}"
 exec "${LLAMA_CLI}" \
     --model "${MODEL_PATH}" \
     --conversation \
+    --single-turn \
     --prompt "Reply with exactly: QWEN_HOST_SMOKE_OK" \
     --ctx-size "${CONTEXT_SIZE}" \
     --n-predict "${PREDICT_TOKENS}" \
