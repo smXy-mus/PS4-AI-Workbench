@@ -154,27 +154,20 @@ if "int api_local_capture_begin(" not in api_h_text:
 
 api_c = main.parent / "api.c"
 api_c_text = api_c.read_text(encoding="utf-8")
-api_c_globals = """static char *api_local_out;
-static size_t api_local_capacity, api_local_length;
-static int api_local_overflow;
+if '#include "workbench_local_sink.h"' not in api_c_text:
+    api_include_anchor = '#include "api.h"'
+    if api_c_text.count(api_include_anchor) != 1:
+        raise SystemExit("Cannot safely add local sink include to Garlic api.c")
+    api_c_text = api_c_text.replace(api_include_anchor,
+        api_include_anchor + '\\n#include "workbench_local_sink.h"', 1)
+api_c_globals = """static WbLocalSink api_local_sink;
 
 int api_local_capture_begin(char *out, size_t capacity) {
-    if (!out || capacity < 64 || api_local_out) return -1;
-    api_local_out = out;
-    api_local_capacity = capacity;
-    api_local_length = 0;
-    api_local_overflow = 0;
-    out[0] = 0;
-    return 0;
+    return wb_local_sink_begin(&api_local_sink, out, capacity) ? 0 : -1;
 }
 
 int api_local_capture_end(size_t *written) {
-    int ok = api_local_out && !api_local_overflow;
-    if (written) *written = api_local_length;
-    api_local_out = NULL;
-    api_local_capacity = api_local_length = 0;
-    api_local_overflow = 0;
-    return ok;
+    return wb_local_sink_finish(&api_local_sink, written);
 }
 
 """
@@ -186,22 +179,14 @@ if "int api_local_capture_begin(" not in api_c_text:
 old_send = """int api_send(int fd, const char* p, size_t n) {
     while (n) {"""
 new_send = """int api_send(int fd, const char* p, size_t n) {
-    if (fd == API_LOCAL_FD) {
-        if (!api_local_out || api_local_length >= api_local_capacity ||
-            n > api_local_capacity - api_local_length - 1) {
-            api_local_overflow = 1;
-            return -1;
-        }
-        memcpy(api_local_out + api_local_length, p, n);
-        api_local_length += n;
-        api_local_out[api_local_length] = 0;
-        return 0;
-    }
+    if (fd == API_LOCAL_FD) return wb_local_sink_write(&api_local_sink, p, n) ? 0 : -1;
     while (n) {"""
 if new_send not in api_c_text:
     if api_c_text.count(old_send) != 1:
         raise SystemExit("Cannot safely patch Garlic api_send for local sink")
     api_c_text = api_c_text.replace(old_send, new_send, 1)
+api_c.write_text(api_c_text, encoding="utf-8")
+
 old_gone = """int api_client_gone(int fd) {
     char c;"""
 new_gone = """int api_client_gone(int fd) {
