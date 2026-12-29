@@ -564,8 +564,8 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         if (!keyboard(task, (int)sizeof(task) - 1, 0) || !task[0]) return;
         task[sizeof(task) - 1] = '\0';
         snprintf(pending_task, sizeof(pending_task), "%s", task);
-        active = 0;
-        toast = NULL;
+        /* Keep the Workbench visible while Garlic runs the local model. */
+        toast = "Sending task to the local model…";
         return;
     }
     if (pressed & WB_INPUT_CTRL_R) { in_review = 1; review_selected = 0; review_confirm_armed = 0; toast = NULL; return; }
