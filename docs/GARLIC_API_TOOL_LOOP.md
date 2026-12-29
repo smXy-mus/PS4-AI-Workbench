@@ -81,6 +81,12 @@ Security and rendering requirements:
 - The proposal store and workspace are main-thread-owned until a tested lock/ownership model exists. A worker cancellation must close its socket and leave already-staged proposals available for explicit review; it must never auto-apply or auto-discard them.
 
 
-## Production boundary
+## In-process Workbench adapter (implemented; build/device validation pending)
 
-The HTTP flow above must not be a prerequisite for ordinary assistant use. Garlic 1.23's `ApiJob` is coupled to an HTTP file descriptor, and its static `api_job()` runs inside `main.c` with direct access to the resident engine. The Workbench must not create a loopback HTTP dependency or enable a LAN listener to reach this code. The production adapter must be extracted from the prompt/inference path and emit response events through an in-process sink. It must support model-only turns with zero tools and no selected workspace.
+The Workbench task path now invokes Garlic's existing `api_job()` directly on the model-owning main thread. It supplies the same bounded OpenAI-compatible request JSON built by `workbench_agent_session.c`, but assigns a reserved in-process sink descriptor (`API_LOCAL_FD`) rather than a socket. `api_send()` writes into a caller-owned memory buffer for that descriptor, and `api_client_gone()` treats it as an in-process request. The adapter strips the HTTP framing and returns only the completion JSON to the session state machine.
+
+This deliberately reuses Garlic's native prompt builder, tokenizer, context/cache handling, reasoning, tool-call token handling, and generation loop. It does not call `api_enable()`, open a socket, start a worker, use loopback, require network access, or instantiate a second model. Cancellation through Circle is propagated from Garlic's prompt/generation step to the Workbench session. The Workbench stays visible during generation and displays the final answer in its result preview.
+
+The session's transport callback calls `api_local_complete()`; its dispatch callback calls `wb_agent_execute_reply()` on the same main thread that owns the workspace and proposal store. The loop supports ordinary assistant turns with an empty tool catalog as well as tool-enabled turns. Tool writes remain staged proposals; the model cannot apply or discard them. The current UI exposes the staged changes through Ctrl+R review.
+
+The integration patch is idempotent and runs against the pinned Garlic commit. Host CI must pass the overlay, compile, and host tests before treating the adapter as build-verified. A successful host build is not a substitute for an OpenOrbis PKG build, a real PS4 launch, model loading, or a device-side tool-call test. The 27B model weights remain external and runtime feasibility remains unverified on target hardware.
