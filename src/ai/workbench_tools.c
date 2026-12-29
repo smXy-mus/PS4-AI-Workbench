@@ -1,6 +1,7 @@
 #include "workbench_tools.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -151,9 +152,23 @@ static int parse_args(const char *json, Field *fields, size_t *count) {
         } else if (p.i < p.n && (p.p[p.i] == '-' || isdigit((unsigned char)p.p[p.i]))) {
             char *end; long v;
             size_t start = p.i;
-            while (p.i < p.n && (p.p[p.i] == '-' || isdigit((unsigned char)p.p[p.i]))) ++p.i;
+            if (p.p[p.i] == '-') ++p.i;
+            if (p.i >= p.n || !isdigit((unsigned char)p.p[p.i])) return 0;
+            if (p.p[p.i] == '0') {
+                ++p.i;
+                if (p.i < p.n && isdigit((unsigned char)p.p[p.i])) return 0;
+            } else {
+                while (p.i < p.n && isdigit((unsigned char)p.p[p.i])) ++p.i;
+            }
             if (p.i - start > 20) return 0;
-            { char b[24]; memcpy(b, p.p + start, p.i - start); b[p.i - start] = 0; v = strtol(b, &end, 10); if (*end) return 0; }
+            {
+                char b[24];
+                memcpy(b, p.p + start, p.i - start);
+                b[p.i - start] = 0;
+                errno = 0;
+                v = strtol(b, &end, 10);
+                if (errno == ERANGE || *end) return 0;
+            }
             f->type = 2; f->number = v;
         } else return 0;
         ++used; *count = used; ws(&p);
