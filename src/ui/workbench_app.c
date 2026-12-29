@@ -157,12 +157,41 @@ void wb_app_toggle(void) {
 int wb_app_active(void) { return active; }
 
 int wb_app_take_task(char *out, size_t capacity) {
-    size_t n;
+    char excerpt[3072];
+    char selected_path[WB_PATH_MAX];
+    size_t n, excerpt_length = 0;
+    int used;
     if (!out || !capacity || !pending_task[0]) return 0;
     n = strlen(pending_task);
     if (n >= capacity) return 0;
     memcpy(out, pending_task, n + 1);
     pending_task[0] = '\0';
+
+    /* Attach only the active workspace location and the explicitly selected
+     * regular text file. Large/binary files are omitted, never force-read. */
+    used = snprintf(out + n, capacity - n,
+        "\n\n[Workbench context]\nWorkspace: %s\nCurrent folder: %s\n",
+        workspace.root[0] ? workspace.root : "(not open)",
+        cwd[0] ? cwd : "/");
+    if (used < 0 || (size_t)used >= capacity - n) return 1;
+    n += (size_t)used;
+    if (selected >= 0 && selected < (int)entry_count && !entries[selected].is_directory) {
+        snprintf(selected_path, sizeof(selected_path), "%s", entries[selected].path);
+        used = snprintf(out + n, capacity - n, "Selected file: %s\n", selected_path);
+        if (used < 0 || (size_t)used >= capacity - n) return 1;
+        n += (size_t)used;
+        if (wb_workspace_read_text(&workspace, selected_path, excerpt, sizeof(excerpt), &excerpt_length)) {
+            used = snprintf(out + n, capacity - n,
+                "Selected file text (%u bytes; reference context only):\n%.2800s\n",
+                (unsigned)excerpt_length, excerpt);
+            if (used < 0 || (size_t)used >= capacity - n) {
+                if (capacity > n + 32) snprintf(out + n, capacity - n, "[File excerpt omitted: context limit]\n");
+            }
+        } else {
+            snprintf(out + n, capacity - n,
+                "Selected file contents omitted (binary, too large, or unreadable).\n");
+        }
+    }
     return 1;
 }
 
