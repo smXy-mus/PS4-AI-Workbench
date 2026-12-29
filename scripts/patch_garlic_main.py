@@ -84,7 +84,7 @@ replacement = """        uint32_t pressed = buttons & ~prev;
             /* Ctrl+Enter submits a normal-language task to Garlic's already
              * resident model. No HTTP listener, socket, or second runtime. */
             {
-                static char wb_task[2048];
+                static char wb_task[8192];
                 if (wb_app_take_task(wb_task, sizeof(wb_task))) {
                     api_console_busy(1);
                     say("workbench: local model task submitted (%d bytes)", (int)strlen(wb_task));
