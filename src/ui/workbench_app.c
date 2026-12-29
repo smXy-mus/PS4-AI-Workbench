@@ -424,7 +424,10 @@ static void editor_redo(void) {
 
 static void go_parent(void) {
     if (!cwd[0]) {
-        active = 0;
+        assistant_home = 1;
+        in_preview = 0;
+        in_review = 0;
+        toast = "Assistant home · Ctrl+Enter to ask · Ctrl+E for workspace";
         return;
     }
     char *slash = strrchr(cwd, '/');
