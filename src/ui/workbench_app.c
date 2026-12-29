@@ -47,6 +47,10 @@ static int preview_editable;
 static int selected;
 static int first_visible;
 static int active;
+static int workspace_open;
+static int assistant_home;
+static char chat_log[WB_UI_TEXT];
+static char last_task[1024];
 static int in_preview;
 static int mouse_x = 960, mouse_y = 540;
 static int mouse_visible;
@@ -129,29 +133,41 @@ static void refresh(void) {
     toast = NULL;
 }
 
+static int open_workspace(void) {
+    if (workspace_open) return 1;
+    if (mkdir(WB_UI_ROOT, 0700) != 0 && access(WB_UI_ROOT, F_OK) != 0) {
+        toast = "Cannot create /data/workbench";
+        return 0;
+    }
+    if (!wb_workspace_open(&workspace, WB_UI_ROOT)) {
+        toast = "Cannot open workspace folder";
+        return 0;
+    }
+    workspace_open = 1;
+    cwd[0] = '\0';
+    filter_text[0] = '\0';
+    selected = 0;
+    first_visible = 0;
+    refresh();
+    return 1;
+}
+
 void wb_app_toggle(void) {
     if (active) {
         active = 0;
         in_preview = 0;
         return;
     }
-    if (mkdir(WB_UI_ROOT, 0700) != 0 && access(WB_UI_ROOT, F_OK) != 0) {
-        toast = "Cannot create /data/workbench";
-        return;
-    }
-    if (!wb_workspace_open(&workspace, WB_UI_ROOT)) {
-        toast = "Cannot open workspace folder";
-        return;
-    }
-    cwd[0] = 0;
-    filter_text[0] = '\0';
-    selected = 0;
-    first_visible = 0;
+    active = 1;
+    assistant_home = 1;
+    workspace_open = 0;
     in_preview = 0;
     in_review = 0;
+    pending_task[0] = '\0';
+    chat_log[0] = '\0';
+    last_task[0] = '\0';
+    toast = "Offline assistant · Ctrl+Enter to ask · Ctrl+E for workspace";
     (void)wb_app_proposals();
-    active = 1;
-    refresh();
 }
 
 int wb_app_active(void) { return active; }
@@ -159,7 +175,6 @@ int wb_app_active(void) { return active; }
 void wb_app_set_agent_result(const char *result, int ok, unsigned rounds) {
     if (!active) return;
     in_review = 0;
-    in_preview = 1;
     preview_editable = 0;
     opened_path[0] = '\0';
     undo_valid = redo_valid = 0;
@@ -167,7 +182,20 @@ void wb_app_set_agent_result(const char *result, int ok, unsigned rounds) {
     snprintf(note, sizeof(note), "Local assistant · %s · %u tool rounds\n\n%.3900s",
              ok ? "completed" : "stopped or failed", rounds,
              result && result[0] ? result : "No final answer was produced.");
-    toast = ok ? "Task completed · Ctrl+R to review staged changes" : "Task did not complete";
+    {
+        size_t used = strlen(chat_log);
+        if (used && used + 4 < sizeof(chat_log))
+            strncat(chat_log, "\n\n", sizeof(chat_log) - used - 1);
+        used = strlen(chat_log);
+        if (last_task[0] && used + 12 < sizeof(chat_log))
+            used += (size_t)snprintf(chat_log + used, sizeof(chat_log) - used,
+                                     "You: %.900s\n", last_task);
+        if (used < sizeof(chat_log) - 1)
+            snprintf(chat_log + used, sizeof(chat_log) - used,
+                     "Assistant: %.2800s", result ? result : "(no answer)");
+    }
+    in_preview = assistant_home ? 0 : 1;
+    toast = ok ? "Answer ready · Ctrl+Enter for another question" : "Task stopped or failed";
 }
 
 int wb_app_take_task(char *out, size_t capacity) {
@@ -180,7 +208,11 @@ int wb_app_take_task(char *out, size_t capacity) {
     if (n >= capacity) return 0;
     memcpy(out, pending_task, n + 1);
     pending_task[0] = '\0';
+    snprintf(last_task, sizeof(last_task), "%s", out);
 
+    /* General chat is independent of the workspace. File context is attached
+     * only after the user explicitly switches to the workspace view. */
+    if (!workspace_open) return 1;
     /* Attach only the active workspace location and the explicitly selected
      * regular text file. Large/binary files are omitted, never force-read. */
     used = snprintf(out + n, capacity - n,
@@ -215,7 +247,7 @@ WbProposalStore* wb_app_proposals(void) {
 }
 
 WbWorkspace* wb_app_workspace(void) {
-    return active ? &workspace : NULL;
+    return active && workspace_open ? &workspace : NULL;
 }
 
 static int proposal_count(void) {
@@ -558,12 +590,28 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         if (pressed & 0x00000004u) { active = 0; in_review = 0; return; }
         return;
     }
+    if (pressed & WB_INPUT_CTRL_E) {
+        if (assistant_home) {
+            if (open_workspace()) {
+                assistant_home = 0;
+                in_preview = 0;
+                toast = "Workspace opened · Ctrl+E returns to assistant";
+            }
+        } else {
+            assistant_home = 1;
+            in_preview = 0;
+            in_review = 0;
+            toast = "Assistant home · Ctrl+Enter to ask · Ctrl+E for workspace";
+        }
+        return;
+    }
     if (pressed & WB_INPUT_CTRL_ENTER) {
         char task[sizeof(pending_task)] = {0};
         if (!keyboard) { toast = "Keyboard unavailable"; return; }
         if (!keyboard(task, (int)sizeof(task) - 1, 0) || !task[0]) return;
         task[sizeof(task) - 1] = '\0';
         snprintf(pending_task, sizeof(pending_task), "%s", task);
+        snprintf(last_task, sizeof(last_task), "%s", task);
         /* Keep the Workbench visible while Garlic runs the local model. */
         toast = "Sending task to the local model…";
         return;
@@ -591,6 +639,18 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
 
 void wb_app_draw(void) {
     if (!active) return;
+    if (assistant_home && !in_review && !in_preview) {
+        SetRow rows[3] = {
+            {"New conversation", "Ctrl+Enter · ask the local model", NULL, SR_ACTION, 0},
+            {"Open workspace", "Ctrl+E · browse files and staged changes", NULL, SR_PAGE, 0},
+            {"Local mode", "No cloud API · no network required", NULL, SR_INFO, 0}
+        };
+        draw_settings_page("PS4 AI Workbench", "Offline assistant", rows, 3, 0,
+            chat_log[0] ? chat_log : "Ready. Ask general questions, explain code, draft text, reason through problems, or switch to the workspace for local file tools.",
+            toast, toast ? 1.0f : 0.0f);
+        draw_mouse_cursor();
+        return;
+    }
     if (in_review) {
         const WbProposal* p = proposal_by_index(review_selected);
         if (!p) {
