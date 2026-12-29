@@ -12,6 +12,7 @@ static int mock_transport(void *opaque, const char *request, char *response, siz
     Mock *m=(Mock*)opaque;
     assert(strstr(request, "\"parallel_tool_calls\":false"));
     assert(strstr(request, "\"stream\":false"));
+    assert(strstr(request, "\"tools\":[]"));
     ++m->calls;
     if (m->transport_fail) return 0;
     snprintf(response, cap, "%s", m->bad_reply ? "{bad" :
@@ -49,6 +50,13 @@ int main(void) {
     assert(wb_agent_session_run(&c,answer,sizeof(answer),&rounds)==WB_AGENT_SESSION_OK);
     assert(!strcmp(answer,"Proposal staged. Review it before applying."));
     assert(mock.calls==1 && mock.dispatches==0);
+
+    /* A model-only session must fail closed if the model asks for a tool. */
+    memset(&mock,0,sizeof(mock));
+    c.dispatch=NULL;
+    assert(wb_agent_session_run(&c,answer,sizeof(answer),&rounds)==WB_AGENT_SESSION_TOOL_ERROR);
+    assert(mock.calls==1 && mock.dispatches==0);
+
     c.dispatch=mock_dispatch;
     c.tools_json=NULL;
     memset(&mock,0,sizeof(mock));
