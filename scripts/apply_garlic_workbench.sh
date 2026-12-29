@@ -52,12 +52,16 @@ python3 - "$UPSTREAM/build_chat.py" <<'PY'
 import pathlib, sys
 p = pathlib.Path(sys.argv[1])
 s = p.read_text(encoding="utf-8")
-old = '"-lSceSystemService", "-lSceNet"]'
-new = '"-lSceSystemService", "-lSceNet", "-lSceHttp", "-lSceSsl"]'
+old_candidates = [
+    '"-lSceSystemService", "-lSceNet", "-lSceKeyboard"]',
+    '"-lSceSystemService", "-lSceNet"]',
+]
+new = '"-lSceSystemService", "-lSceNet", "-lSceKeyboard", "-lSceHttp", "-lSceSsl"]'
 if new not in s:
-    if old not in s:
+    matches = [candidate for candidate in old_candidates if candidate in s]
+    if len(matches) != 1:
         raise SystemExit("Cannot safely add SceHttp/SceSsl link libraries to pinned build_chat.py")
-    s = s.replace(old, new, 1)
+    s = s.replace(matches[0], new, 1)
     p.write_text(s, encoding="utf-8")
 PY
 
