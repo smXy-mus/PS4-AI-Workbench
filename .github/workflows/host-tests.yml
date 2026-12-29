@@ -1,5 +1,6 @@
 name: Host tests
 
+# Includes the isolated Qwen backend contract and its fake-runtime tests.
 on:
   push:
     branches: [main, garlic-integration, workbench-gui, qwen-coder-spike]
