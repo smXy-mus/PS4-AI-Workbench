@@ -10,6 +10,8 @@ typedef struct {
     int shutdowns;
     int cancels;
     int polls;
+    int invalid_poll_state;
+    int poll_error;
 } FakeModel;
 
 static int fake_initialize(void *ctx, const char *path, const char *options)
@@ -43,6 +45,16 @@ static int fake_poll(void *ctx, char *out, size_t cap, WbModelPollState *state)
 {
     FakeModel *m = (FakeModel *)ctx;
     assert(m->active);
+    if (m->poll_error) {
+        m->poll_error = 0;
+        return -1;
+    }
+    if (m->invalid_poll_state) {
+        m->invalid_poll_state = 0;
+        strcpy(out, "bad");
+        *state = (WbModelPollState)99;
+        return 0;
+    }
     if (m->polls++ == 0) {
         if (cap < 4) return -1;
         strcpy(out, "hel");
@@ -103,8 +115,20 @@ int main(void)
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
     assert(wb_model_backend_cancel(&backend) == WB_MODEL_OK);
     assert(fake.cancels == 1);
+
+    assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
+    fake.invalid_poll_state = 1;
+    assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_BACKEND_ERROR);
+    assert(fake.cancels == 2 && backend.completion_active == 0);
+
+    assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
+    fake.poll_error = 1;
+    assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_BACKEND_ERROR);
+    assert(fake.cancels == 3 && backend.completion_active == 0);
+
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
     wb_model_backend_shutdown(&backend);
+    assert(fake.cancels == 4);
     assert(fake.shutdowns == 1);
     assert(backend.initialized == 0 && backend.ops == NULL);
 
