@@ -26,11 +26,11 @@
 - [x] Build bounded requests and matching assistant/tool follow-up messages.
 - [x] Add callback-driven session loop with cancellation checks and an eight-request cap.
 - [x] Host-test tool staging without direct workspace writes.
-- [ ] Implement PS4 HTTP transport and dedicated worker thread.
-- [ ] Add main-thread handoff for tool execution; never access proposal storage from the worker.
-- [ ] Connect live model task input, progress, cancellation, and final-answer UI.
-- [ ] Add context budgeting, busy handling, and API error recovery.
-- [ ] Verify multi-step tool calling on the 27B on device.
+- [x] Connect the Workbench session to Garlic's resident model through an in-process memory sink; no HTTP listener, socket, worker, or second runtime.
+- [x] Run tool dispatch on the model-owning main thread; proposal storage is never accessed from a worker.
+- [x] Connect task input, Garlic generation progress rendering, Circle cancellation, and final-answer preview.
+- [x] Reuse Garlic's native context budgeting and error responses; bound requests, results, and the eight-round agent loop.
+- [ ] Verify multi-step tool calling on the 27B with actual weights on device.
 
 ## Phase 3 — Workbench UI
 - [ ] Add a general assistant home/chat view independent of the file explorer.
@@ -44,8 +44,9 @@
 - [x] Atomic save with backup and stale-source conflict check.
 - [x] One-step undo/redo for the last saved text edit, with a backup per operation.
 - [x] Proposal review with diff and explicit Apply/Discard confirmation.
-- [ ] AI task composer and selected-file context.
-- [ ] Final answer panel and per-file progress/status.
+- [x] Ctrl+Enter task composer and bounded selected-file context injection.
+- [x] Final answer preview and pending-proposal review entry point.
+- [ ] Per-file progress/status for longer multi-file tasks.
 - [ ] Tabs, full source-editor key handling, and search.
 - [ ] History, rollback, and export screens.
 - [ ] Full keyboard/mouse acceptance test on PS4.
