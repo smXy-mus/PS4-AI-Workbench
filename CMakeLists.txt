@@ -17,6 +17,7 @@ add_library(workbench_core
     src/ai/workbench_tools.c
     src/ai/workbench_agent_protocol.c
     src/ai/workbench_agent_session.c
+    src/ai/workbench_local_sink.c
 )
 target_include_directories(workbench_core PUBLIC src src/workspace src/ai)
 
@@ -53,6 +54,10 @@ if(BUILD_TESTING)
     add_executable(workbench_agent_session_tests tests/workbench_agent_session_tests.c)
     target_link_libraries(workbench_agent_session_tests PRIVATE workbench_core)
     add_test(NAME workbench_agent_session_tests COMMAND workbench_agent_session_tests)
+
+    add_executable(workbench_local_sink_tests tests/workbench_local_sink_tests.c)
+    target_link_libraries(workbench_local_sink_tests PRIVATE workbench_core)
+    add_test(NAME workbench_local_sink_tests COMMAND workbench_local_sink_tests)
 
     add_executable(ui_mouse_hit_test tests/ui_mouse_hit_test.c)
     add_test(NAME ui_mouse_hit_test COMMAND ui_mouse_hit_test)
