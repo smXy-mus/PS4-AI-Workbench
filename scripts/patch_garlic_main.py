@@ -81,6 +81,18 @@ replacement = """        uint32_t pressed = buttons & ~prev;
             if (pressed & ORBIS_PAD_BUTTON_L1) wb_buttons |= 0x00000080u;
             if (pressed & ORBIS_PAD_BUTTON_R1) wb_buttons |= 0x00000100u;
             wb_app_handle(wb_buttons, keyboard);
+            /* Ctrl+Enter submits a normal-language task to Garlic's already
+             * resident model. No HTTP listener, socket, or second runtime. */
+            {
+                static char wb_task[2048];
+                if (wb_app_take_task(wb_task, sizeof(wb_task))) {
+                    api_console_busy(1);
+                    say("workbench: local model task submitted (%d bytes)", (int)strlen(wb_task));
+                    start_turn(wb_task);
+                    prev = read_buttons();
+                    continue;
+                }
+            }
             if (wb_app_active()) {
                 ui_backdrop_draw();
                 wb_app_draw();
@@ -97,6 +109,8 @@ if replacement not in text:
 required_main = (
     '#include "workbench_app.h"',
     "wb_app_handle(wb_buttons, keyboard)",
+    "wb_app_take_task(wb_task, sizeof(wb_task))",
+    "start_turn(wb_task)",
     "if (wb_app_active()) {",
     "ui_backdrop_draw();",
     "wb_app_draw();",
