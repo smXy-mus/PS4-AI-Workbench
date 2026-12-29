@@ -17,9 +17,12 @@ typedef enum {
     WB_AGENT_SESSION_BUFFER_ERROR
 } WbAgentSessionResult;
 
-/* transport must perform one bounded, non-streaming request and return a
- * NUL-terminated JSON completion in response. It must implement its own
- * socket timeouts and cancellation; it must not run on Garlic's model thread. */
+/* transport performs one bounded, non-streaming inference request and returns
+ * a NUL-terminated JSON completion. For a local Garlic adapter it MUST execute
+ * synchronously on Garlic's model-owning thread and call the in-process engine
+ * directly; it must not use HTTP, sockets, loopback, or a second model runtime.
+ * A remote/test adapter may use its own transport, but must bound timeouts and
+ * provide cancellation. The session itself never creates worker threads. */
 typedef int (*WbAgentTransportFn)(void *context, const char *request,
                                  char *response, size_t response_capacity);
 
