@@ -20,7 +20,11 @@ A Qwen path therefore requires a different inference backend. Do not run two mod
 - Variant: 3B Instruct
 - Container: GGUF
 - Initial quantization: Q4_K_M
-- Expected weight-file scale: roughly 2 GB; verify the exact selected artifact's metadata and byte size before download.
+- Official model repository: `Qwen/Qwen2.5-Coder-3B-Instruct-GGUF`.
+- Exact candidate file: `qwen2.5-coder-3b-instruct-q4_k_m.gguf` (Hugging Face currently displays it as about 2.1 GB).
+- Model card lists 3.09B parameters, 36 layers, GQA (16 Q heads / 2 KV heads), and a 32,768-token advertised context. We will start at 2K; the advertised maximum is not a PS4 target.
+- Licence: **Qwen Research License Agreement**, not an OSI-style permissive licence. It grants use for non-commercial purposes only; commercial use requires a separate licence. Any redistribution has notice/agreement requirements. Do not package or redistribute weights until the intended use and terms are reviewed.
+- Exact repository revision, byte count, and SHA-256 are still unpinned; Gate 0 remains open.
 - Use: code generation, explanation, debugging, small-to-medium edits, and tool-directed repository work.
 
 ### Fallback / comparison
@@ -29,6 +33,14 @@ A Qwen path therefore requires a different inference backend. Do not run two mod
 - Qwen2.5-Coder-7B-Instruct Q4: not a first target; consider only after 3B is measured on hardware.
 
 Do not choose a model by parameter count alone. Record the exact repository, revision, filename, quantization, file size, SHA-256, and licence before accepting any model artifact. Do not commit weights to this repository.
+
+## Pinned host build
+
+- llama.cpp source revision: `ggml-org/llama.cpp@7bbd213072979b31829186d401fdfd8bd917e655`.
+- Added `.github/workflows/llama-host-proof.yml` and `scripts/build_llama_host.sh` for a repeatable Linux CPU-only build.
+- The host configuration explicitly disables native tuning and x86-specific SSE4.2/AVX/AVX2/BMI2/FMA/F16C paths, plus optional accelerator backends and LLAMAFILE. This is a conservative portability build, not a tuned PS4 configuration.
+- The CLI target requires llama.cpp's server implementation in this pinned revision, so the build enables that dependency while building only `llama-cli`.
+- This proves only that the pinned upstream source can be built on Linux. It does not prove FreeBSD/Orbis compatibility or model inference on PS4.
 
 ## Runtime feasibility
 
@@ -122,7 +134,7 @@ Only after Gates 0–4 pass may the Qwen branch replace the Garlic inference pat
 
 ## First implementation slice
 
-The first code change should be a backend-neutral interface plus host-side fake backend tests. In parallel, build and benchmark pinned llama.cpp on a normal Linux host. Do not start a full PS4 port until the exact GGUF artifact loads correctly on the host and the OpenOrbis toolchain's compiler/runtime constraints are documented.
+The backend-neutral interface and fake backend tests are now committed. The next proof is the pinned Linux CPU build; after that, obtain the exact model artifact metadata and run a short local inference benchmark. Do not start a full PS4 port until the exact GGUF loads correctly on the host and the OpenOrbis toolchain's compiler/runtime constraints are documented.
 
 ## Non-goals
 
@@ -144,4 +156,4 @@ The first backend-neutral contract slice is now present in `src/ai/workbench_mod
 
 This is an interface and lifecycle test only. It is **not** a Qwen runtime, GGUF loader, llama.cpp integration, PS4 cross-build, or console proof. Garlic remains unchanged.
 
-The host CI workflow now also runs on this spike branch so the new contract is checked by the same portable build/test pipeline.
+The host CI workflow now also runs on this spike branch. A separate pinned llama.cpp CPU-only host workflow has been added; its result is still pending and must not be treated as passed.
