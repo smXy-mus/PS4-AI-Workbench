@@ -383,9 +383,21 @@ static void wb_run_local_agent_task(const char *task) {
     result = wb_agent_session_run(&config, answer, sizeof(answer), &rounds);
     free(catalog);
     free(tools);
-    wb_app_set_agent_result(answer[0] ? answer :
-        (result == WB_AGENT_SESSION_CANCELLED ? "Generation cancelled." : "The local model session failed."),
-        result == WB_AGENT_SESSION_OK, rounds);
+    {
+        const char *failure = "The local model session failed.";
+        switch (result) {
+            case WB_AGENT_SESSION_CANCELLED: failure = "Generation cancelled by the user."; break;
+            case WB_AGENT_SESSION_TRANSPORT_ERROR: failure = "Garlic inference failed. Check model state and available context."; break;
+            case WB_AGENT_SESSION_INVALID_REPLY: failure = "Garlic returned an invalid or oversized completion."; break;
+            case WB_AGENT_SESSION_TOOL_ERROR: failure = "A workspace tool call failed or was rejected."; break;
+            case WB_AGENT_SESSION_LIMIT: failure = "Stopped at the eight-round tool limit."; break;
+            case WB_AGENT_SESSION_BUFFER_ERROR: failure = "The task or result exceeded a local memory limit."; break;
+            case WB_AGENT_SESSION_OK: break;
+            default: break;
+        }
+        wb_app_set_agent_result(answer[0] ? answer : failure,
+            result == WB_AGENT_SESSION_OK, rounds);
+    }
     say("workbench: local agent result=%d, tool rounds=%u", (int)result, rounds);
 }
 """
