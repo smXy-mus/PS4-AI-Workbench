@@ -21,6 +21,9 @@ jobs:
       - name: Checkout Workbench
         uses: actions/checkout@v4
 
+      - name: Bootstrap pinned Garlic and apply Workbench
+        run: bash scripts/bootstrap_garlic.sh
+
       - name: Install host dependencies
         run: |
           sudo apt-get update
@@ -58,9 +61,6 @@ jobs:
           tar -xJf /tmp/zig.tar.xz -C /tmp
           install -m 0755 /tmp/zig-linux-x86_64-0.13.0/zig "$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/zig/zig"
           "$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/zig/zig" version
-
-      - name: Bootstrap pinned Garlic and apply Workbench
-        run: bash scripts/bootstrap_garlic.sh
 
       - name: Build 27B test-title PKG
         env:
