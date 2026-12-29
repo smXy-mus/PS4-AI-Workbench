@@ -33,5 +33,23 @@ fi
 echo "Garlic source pinned at $ACTUAL"
 echo "Source location: $DEST"
 echo "No model weights or PKG files were downloaded."
+
+# The pinned Garlic source references these two libraries from chat/report.c,
+# but the pinned upstream tree does not ship its third_party directory.
+THIRD_PARTY="$ROOT/third_party"
+for required in \
+  "$THIRD_PARTY/sdefl/sdefl.h" \
+  "$THIRD_PARTY/qrcodegen/qrcodegen.h" \
+  "$THIRD_PARTY/qrcodegen/qrcodegen.c"; do
+  if [[ ! -s "$required" ]]; then
+    echo "Missing vendored dependency: $required" >&2
+    exit 4
+  fi
+done
+mkdir -p "$DEST/third_party/sdefl" "$DEST/third_party/qrcodegen"
+cp "$THIRD_PARTY/sdefl/sdefl.h" "$DEST/third_party/sdefl/sdefl.h"
+cp "$THIRD_PARTY/qrcodegen/qrcodegen.h" "$DEST/third_party/qrcodegen/qrcodegen.h"
+cp "$THIRD_PARTY/qrcodegen/qrcodegen.c" "$DEST/third_party/qrcodegen/qrcodegen.c"
+echo "Restored pinned sdefl and Nayuki qrcodegen dependencies."
 bash "$ROOT/scripts/apply_garlic_workbench.sh"
 echo "Review docs/UPSTREAM_PORT.md before changing upstream files."
