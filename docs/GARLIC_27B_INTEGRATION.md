@@ -117,3 +117,15 @@ Do not call the static `api_job()` from Workbench and do not fake a local API re
 8. Verify no external network traffic occurs during normal offline tasks.
 
 The main-loop generation path and API job are intertwined with substantial engine/cache state. This is a deliberate refactor task, not a trivial wrapper around `engine_run()`. Reuse Garlic's existing prompt and engine machinery; do not create a second tokenizer, engine, or copy of model weights.
+
+
+## First in-process task path
+
+The Workbench now has a first user-facing bridge into Garlic's resident model loop:
+
+- In the Workbench explorer, press **Ctrl+Enter** and enter a natural-language task.
+- The UI queues the text in a bounded 2 KiB buffer and closes the explorer screen.
+- The patched Garlic main loop consumes that task and calls Garlic's existing `start_turn()`; generation therefore uses the already-loaded model, tokenizer, GPU engine, and normal cancellation path.
+- No HTTP request, loopback socket, LAN listener, companion process, or second model copy is involved.
+
+This is the first inference connection, not yet the complete agent integration. The submitted task currently runs as an ordinary Garlic chat turn. Workspace context injection, model tool-call parsing/dispatch into the Workbench proposal store, task progress UI, and safe return to the workspace remain separate follow-up work. The queue is single-slot; a second task cannot overwrite a pending task. The model runtime and PS4 build still require verification against the pinned upstream checkout and target firmware.
