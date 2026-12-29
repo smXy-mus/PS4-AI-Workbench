@@ -258,7 +258,7 @@ int api_local_complete(const char *request_json, char *response_json, size_t res
     api_run.write_text(api_run_text, encoding="utf-8")
 
 # Include the agent bridge declarations in main.c, where api_run.inc is compiled.
-for header in ('#include "workbench_agent_session.h"', '#include "workbench_agent_protocol.h"'):
+for header in ('#include "workbench_agent_session.h"', '#include "workbench_agent_protocol.h"', '#include "workbench_local_sink.h"'):
     if header not in text:
         anchor = '#include "workbench_app.h"'
         if text.count(anchor) != 1:
