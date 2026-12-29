@@ -406,4 +406,20 @@ text = text.replace("print(\"Garlic main loop routes input to Workbench; API inf
                     "print(\"Garlic Workbench uses the resident model through an in-process tool loop; no HTTP or socket transport is used.\")")
 
 main.write_text(text, encoding="utf-8")
-print("Garlic Workbench uses the resident model through an in-process tool loop; no HTTP or socket transport is used.")
+
+# USB keyboard symbols are exported by libSceKeyboard, not by libSceSysmodule.
+# Garlic's pinned build list omitted that import library, so the C files compiled
+# but the final ELF link failed with undefined sceKeyboard* symbols.
+build_chat = main.parents[1] / "build_chat.py"
+build_text = build_chat.read_text(encoding="utf-8")
+old_libs = '"-lSceSystemService", "-lSceNet"]'
+new_libs = '"-lSceSystemService", "-lSceNet", "-lSceKeyboard"]'
+if new_libs not in build_text:
+    if build_text.count(old_libs) != 1:
+        raise SystemExit("Cannot safely add libSceKeyboard to Garlic linker libraries")
+    build_text = build_text.replace(old_libs, new_libs, 1)
+    build_chat.write_text(build_text, encoding="utf-8")
+if new_libs not in build_chat.read_text(encoding="utf-8"):
+    raise SystemExit("libSceKeyboard linker dependency was not installed")
+
+print("Garlic Workbench uses the resident model through an in-process tool loop; USB keyboard imports link via libSceKeyboard.")
