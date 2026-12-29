@@ -3,11 +3,12 @@ name: PS4 beta PKG
 on:
   workflow_dispatch:
   push:
-    branches: [workbench-gui]
+    branches: [qwen-coder-spike]
     paths:
       - "src/**"
       - "scripts/**"
       - "docs/BUILD_BETA.md"
+      - "docs/MODEL_DOWNLOAD_PS4.md"
       - ".github/workflows/ps4-package.yml"
 
 permissions:
@@ -20,20 +21,16 @@ jobs:
     steps:
       - name: Checkout Workbench
         uses: actions/checkout@v4
-
       - name: Bootstrap pinned Garlic and apply Workbench
         run: bash scripts/bootstrap_garlic.sh
-
       - name: Install host dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y curl xz-utils tar python3 git libicu70
-          
       - name: Install .NET runtime for PkgTool
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
-
       - name: Install OpenOrbis PS4 toolchain
         shell: bash
         run: |
@@ -51,7 +48,6 @@ jobs:
           test -x "$root/bin/linux/PkgTool.Core"
           test -f "$root/link.x"
           test -f "$root/samples/hello_world/sce_sys/about/right.sprx"
-
       - name: Install Zig compiler
         shell: bash
         run: |
@@ -62,12 +58,10 @@ jobs:
           cp -a /tmp/zig-linux-x86_64-0.13.0/. "$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/zig/"
           chmod +x "$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/zig/zig"
           "$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/zig/zig" version
-
-      - name: Build 27B test-title PKG
+      - name: Build 27B test-title PKG with downloader slice
         env:
           GARLIC_TOOLCHAIN: ${{ github.workspace }}/vendor/garlic-llm/toolchain
         run: bash scripts/build_beta_pkg.sh
-
       - name: Verify package and calculate checksum
         id: pkg
         shell: bash
@@ -78,7 +72,6 @@ jobs:
           sha256sum "$pkg" | tee pkg.sha256
           echo "path=$pkg" >> "$GITHUB_OUTPUT"
           echo "size=$(stat -c %s "$pkg")" >> "$GITHUB_OUTPUT"
-
       - name: Upload installable PKG
         uses: actions/upload-artifact@v4
         with:
