@@ -242,15 +242,7 @@ int api_local_complete(const char *request_json, char *response_json, size_t res
     api_job(&job);
     if (!api_local_capture_end(&written)) return 0;
     response_json[written] = 0;
-    {
-        char *separator = strstr(response_json, "\r\n\r\n");
-        size_t header_length, body_length;
-        if (!separator) return 0;
-        header_length = (size_t)(separator + 4 - response_json);
-        body_length = written - header_length;
-        memmove(response_json, response_json + header_length, body_length);
-        response_json[body_length] = 0;
-    }
+    if (!wb_local_sink_strip_http_headers(response_json, response_capacity, &written)) return 0;
     return !api_local_cancelled_flag;
 }
 """
