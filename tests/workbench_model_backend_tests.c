@@ -172,12 +172,12 @@ int main(void)
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
     fake.invalid_poll_state = 1;
     assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_BACKEND_ERROR);
-    assert(fake.cancels == 4 && backend.completion_active == 0);
+    assert(fake.cancels == 3 && backend.completion_active == 0);
 
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
     fake.poll_error = 1;
     assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_BACKEND_ERROR);
-    assert(fake.cancels == 3 && backend.completion_active == 0);
+    assert(fake.cancels == 4 && backend.completion_active == 0);
 
     assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
     wb_model_backend_shutdown(&backend);
