@@ -1,0 +1,113 @@
+#include "workbench_model_backend.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef struct {
+    int initialized;
+    int active;
+    int shutdowns;
+    int cancels;
+    int polls;
+} FakeModel;
+
+static int fake_initialize(void *ctx, const char *path, const char *options)
+{
+    FakeModel *m = (FakeModel *)ctx;
+    assert(path && strcmp(path, "/models/fake.gguf") == 0);
+    (void)options;
+    m->initialized++;
+    return 0;
+}
+
+static int fake_info(void *ctx, WbModelInfo *info)
+{
+    (void)ctx;
+    strcpy(info->backend_name, "fake");
+    strcpy(info->model_name, "test-model");
+    info->context_tokens = 2048;
+    info->capabilities = WB_MODEL_CAP_CHAT | WB_MODEL_CAP_CANCELLATION;
+    return 0;
+}
+
+static int fake_begin(void *ctx, const WbModelCompletionRequest *request)
+{
+    FakeModel *m = (FakeModel *)ctx;
+    assert(request->max_tokens == 32);
+    m->active = 1;
+    return 0;
+}
+
+static int fake_poll(void *ctx, char *out, size_t cap, WbModelPollState *state)
+{
+    FakeModel *m = (FakeModel *)ctx;
+    assert(m->active);
+    if (m->polls++ == 0) {
+        if (cap < 4) return -1;
+        strcpy(out, "hel");
+        *state = WB_MODEL_POLL_PENDING;
+    } else {
+        if (cap < 3) return -1;
+        strcpy(out, "lo");
+        *state = WB_MODEL_POLL_COMPLETE;
+        m->active = 0;
+    }
+    return 0;
+}
+
+static int fake_cancel(void *ctx)
+{
+    FakeModel *m = (FakeModel *)ctx;
+    m->active = 0;
+    m->cancels++;
+    return 0;
+}
+
+static void fake_shutdown(void *ctx)
+{
+    FakeModel *m = (FakeModel *)ctx;
+    m->shutdowns++;
+}
+
+int main(void)
+{
+    static const WbModelBackendOps ops = {
+        fake_initialize, fake_info, fake_begin, fake_poll,
+        fake_cancel, fake_shutdown
+    };
+    FakeModel fake = {0};
+    WbModelBackend backend = {0};
+    WbModelInfo info;
+    WbModelCompletionRequest request = {"[{\"role\":\"user\",\"content\":\"hi\"}]", NULL, 32};
+    WbModelPollState state;
+    char output[16];
+
+    assert(wb_model_backend_get_info(&backend, &info) == WB_MODEL_INVALID_STATE);
+    assert(wb_model_backend_initialize(&backend, &ops, &fake,
+                                       "/models/fake.gguf", "{}") == WB_MODEL_OK);
+    assert(wb_model_backend_initialize(&backend, &ops, &fake,
+                                       "/models/fake.gguf", "{}") == WB_MODEL_INVALID_STATE);
+    assert(wb_model_backend_get_info(&backend, &info) == WB_MODEL_OK);
+    assert(strcmp(info.backend_name, "fake") == 0);
+    assert(info.context_tokens == 2048);
+
+    assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
+    assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_INVALID_STATE);
+    assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_OK);
+    assert(state == WB_MODEL_POLL_PENDING && strcmp(output, "hel") == 0);
+    assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_OK);
+    assert(state == WB_MODEL_POLL_COMPLETE && strcmp(output, "lo") == 0);
+    assert(wb_model_backend_poll(&backend, output, sizeof(output), &state) == WB_MODEL_INVALID_STATE);
+
+    assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
+    assert(wb_model_backend_cancel(&backend) == WB_MODEL_OK);
+    assert(fake.cancels == 1);
+    assert(wb_model_backend_begin(&backend, &request) == WB_MODEL_OK);
+    wb_model_backend_shutdown(&backend);
+    assert(fake.shutdowns == 1);
+    assert(backend.initialized == 0 && backend.ops == NULL);
+
+    puts("workbench_model_backend_tests: OK");
+    return 0;
+}
