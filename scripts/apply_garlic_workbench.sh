@@ -36,6 +36,8 @@ copy_overlay "$ROOT/src/ai/workbench_agent_protocol.h" "$CHAT/workbench_agent_pr
 copy_overlay "$ROOT/src/ai/workbench_agent_protocol.c" "$CHAT/workbench_agent_protocol.c"
 copy_overlay "$ROOT/src/ai/workbench_agent_session.h" "$CHAT/workbench_agent_session.h"
 copy_overlay "$ROOT/src/ai/workbench_agent_session.c" "$CHAT/workbench_agent_session.c"
+copy_overlay "$ROOT/src/ai/workbench_local_sink.h" "$CHAT/workbench_local_sink.h"
+copy_overlay "$ROOT/src/ai/workbench_local_sink.c" "$CHAT/workbench_local_sink.c"
 copy_overlay "$ROOT/src/ai/tool_catalog.json" "$CHAT/assets/workbench_tools.json"
 copy_overlay "$ROOT/src/ui/workbench_app.h" "$CHAT/workbench_app.h"
 copy_overlay "$ROOT/src/ui/workbench_app.c" "$CHAT/workbench_app.c"
