@@ -80,6 +80,13 @@ int main(void) {
                                    next_messages, sizeof(next_messages)));
     assert(!strcmp(next_messages, "[{\"role\":\"user\",\"content\":\"next\"}]"));
 
+    {
+        const char *empty_id =
+            "{\\"choices\\":[{\\"message\\":{\\"content\\":null,\\"tool_calls\\":["
+            "{\\"id\\":\\"\\",\\"function\\":{\\"name\\":\\"read_workspace_file\\",\\"arguments\\":\\"{}\\"}}]}}]}";
+        assert(!wb_agent_parse_completion(empty_id, strlen(empty_id), &reply));
+    }
+
     assert(!wb_agent_parse_completion("{broken", 7, &reply));
     assert(!wb_agent_parse_completion(response, WB_AGENT_RESPONSE_MAX + 1u, &reply));
 
