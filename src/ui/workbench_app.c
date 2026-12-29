@@ -162,7 +162,7 @@ int wb_app_take_task(char *out, size_t capacity) {
     n = strlen(pending_task);
     if (n >= capacity) return 0;
     memcpy(out, pending_task, n + 1);
-    pending_task[0] = '\\0';
+    pending_task[0] = '\0';
     return 1;
 }
 
@@ -519,7 +519,7 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         char task[sizeof(pending_task)] = {0};
         if (!keyboard) { toast = "Keyboard unavailable"; return; }
         if (!keyboard(task, (int)sizeof(task) - 1, 0) || !task[0]) return;
-        task[sizeof(task) - 1] = '\\0';
+        task[sizeof(task) - 1] = '\0';
         snprintf(pending_task, sizeof(pending_task), "%s", task);
         active = 0;
         toast = NULL;
