@@ -33,6 +33,9 @@ jobs:
           path: vendor/llama.cpp
           submodules: recursive
 
+      - name: Validate host build and smoke scripts
+        run: bash -n scripts/build_llama_host.sh scripts/run_qwen_host_smoke.sh
+
       - name: Configure CPU-only build
         run: |
           cmake -S vendor/llama.cpp -B build/llama \
