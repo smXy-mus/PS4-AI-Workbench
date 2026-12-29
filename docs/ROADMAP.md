@@ -33,9 +33,10 @@
 - [ ] Verify multi-step tool calling on the 27B with actual weights on device.
 
 ## Phase 3 — Workbench UI
-- [ ] Add a general assistant home/chat view independent of the file explorer.
+- [x] Add a general assistant home/chat view independent of the file explorer, with model-only turns when no workspace is open.
+- [x] Add direct assistant/workspace switching and mouse activation on the home screen.
 - [ ] Add task categories for general help, writing, reasoning, code, and optional workspace tasks.
-- [ ] Add local conversation history and resume/delete/export controls.
+- [ ] Add persistent local conversation history and resume/delete/export controls.
 - [x] Native explorer screen using Garlic's existing renderer.
 - [x] DualShock 4 navigation and empty-file creation.
 - [x] USB keyboard navigation, filtering, and workspace-relative quick-open.
