@@ -118,7 +118,7 @@ This is an incremental in-process adapter, not yet a full extraction of Garlic's
 
 The Workbench supports a model-only response when the model does not call tools; the session protocol itself supports an empty tool catalog. The current UI task entry point still begins inside the Workbench workspace, so a standalone chat screen and persistent multi-task conversation history are not yet implemented.
 
-Host CI now checks that the overlay applies twice, configures, compiles the pinned Garlic target, and runs the host tests. This does not prove the adapter has been exercised with actual 27B weights or on the PS4.
+Host CI checks that the overlay applies twice, configures and builds the portable Workbench host targets, and runs the host tests. It does not compile the patched Garlic target: that still requires the OpenOrbis/Zig toolchain and is a separate gate. This does not prove the adapter has been exercised with actual 27B weights or on the PS4.
 
 ## Workbench task flow
 
