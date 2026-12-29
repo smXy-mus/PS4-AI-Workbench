@@ -544,7 +544,21 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
                 }
             }
         }
-        if (!mouse_was_preview && !mouse_was_review && (mouse.pressed & 1u)) {
+        if (assistant_home && (mouse.pressed & 1u)) {
+            int row = wb_ui_settings_row_at(mouse_x, mouse_y, 3);
+            if (row == 0 && keyboard) {
+                char task[sizeof(pending_task)] = {0};
+                if (keyboard(task, (int)sizeof(task) - 1, 0) && task[0]) {
+                    snprintf(pending_task, sizeof(pending_task), "%s", task);
+                    snprintf(last_task, sizeof(last_task), "%s", task);
+                    toast = "Sending task to the local model…";
+                }
+            } else if (row == 1 && open_workspace()) {
+                assistant_home = 0;
+                toast = "Workspace opened · Ctrl+E returns to assistant";
+            }
+        }
+        if (!mouse_was_preview && !mouse_was_review && !assistant_home && (mouse.pressed & 1u)) {
             int visible = (int)entry_count - first_visible;
             int row;
             if (visible > 6) visible = 6;
