@@ -73,6 +73,7 @@ WbModelResult wb_model_backend_poll(WbModelBackend *backend, char *output,
     *state = WB_MODEL_POLL_FAILED;
     if (backend->ops->poll_completion(backend->context, output,
                                       output_capacity, state) != 0) {
+        (void)backend->ops->cancel_completion(backend->context);
         backend->completion_active = 0;
         output[0] = '\0';
         return WB_MODEL_BACKEND_ERROR;
@@ -80,6 +81,7 @@ WbModelResult wb_model_backend_poll(WbModelBackend *backend, char *output,
     output[output_capacity - 1] = '\0';
     if (*state != WB_MODEL_POLL_PENDING &&
         *state != WB_MODEL_POLL_COMPLETE && *state != WB_MODEL_POLL_FAILED) {
+        (void)backend->ops->cancel_completion(backend->context);
         backend->completion_active = 0;
         output[0] = '\0';
         return WB_MODEL_BACKEND_ERROR;
