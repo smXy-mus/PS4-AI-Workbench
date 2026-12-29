@@ -109,7 +109,6 @@ int main(void) {
     assert(strstr(out, "\"ok\":false") != NULL);
 
     run_tool(&ws, &store, "list_workspace_files",
-    run_tool(&ws, &store, "list_workspace_files",
              "{\"directory\":\"\",\"max_entries\":01}", out, sizeof(out));
     assert(strstr(out, "Invalid list arguments") != NULL);
     run_tool(&ws, &store, "list_workspace_files",
