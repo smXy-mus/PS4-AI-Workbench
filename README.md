@@ -10,10 +10,10 @@ After installation of the application, model, and optional local resources, ordi
 
 ## Current status
 
-**Stage: host-tested workspace, proposal/review, protocol, and bounded agent-session core. Not yet a beta package.**
+**Stage: in-process resident-model agent path integrated; portable host tests and overlay staging pass. Not yet a beta package.**
 
 Implemented on `workbench-gui`:
-- Pinned Garlic LLM 1.23 source overlay and repeatable overlay staging.
+- Pinned Garlic LLM 1.23 source overlay and repeatable, idempotence-checked overlay staging.
 - Sandboxed workspace paths, bounded directory listing and text reads.
 - Conflict-checked atomic text replacement with private backups.
 - Allowlisted file tools for listing, reading, searching, and staging create/update proposals.
@@ -21,6 +21,8 @@ Implemented on `workbench-gui`:
 - Unified-style diff review with explicit Apply/Discard confirmation.
 - OpenAI-compatible completion parser, one-call-per-response enforcement, bounded request builder, and tool-result formatting.
 - Callback-driven agent session state machine with an eight-request limit, cancellation checks, and bounded heap buffers.
+- Same-process adapter that invokes Garlic's existing `api_job()` on its model-owning thread and captures the response in a bounded memory sink; no HTTP listener, socket, worker, loopback, or second model.
+- Ctrl+Enter task submission, selected-file context injection, Garlic generation progress rendering, Circle cancellation, and final-answer preview.
 - Native explorer, bounded text preview, manual text editing, backup-protected save, and one-step undo/redo.
 - DualShock 4 controls, USB keyboard shortcuts, and native USB mouse pointer/click/wheel support.
 - Workspace root: `/data/workbench`.
@@ -29,9 +31,9 @@ Host CI currently stages the overlay twice to check idempotence, verifies that G
 
 ## Not yet beta-ready
 
-- The agent session has no PS4 HTTP transport or worker-thread/main-thread dispatch bridge yet.
-- No task composer or final-answer panel is connected to the live model loop.
-- The full Garlic application has not yet been compiled with OpenOrbis in this workflow.
+- No standalone assistant home/chat view independent of the explorer yet; the current task composer is hosted inside the Workbench explorer.
+- No persistent local conversation history, resume/delete/export controls, or per-file progress/status.
+- Host CI does not compile the patched Garlic application with OpenOrbis; the full target build remains unverified.
 - No installable PKG has been built and no console launch/input test has been completed.
 - Firmware 14.05 compatibility and 27B memory/stability remain unverified.
 - Persistent proposal journal, rollback, export, tabs, large-file editing, and binary/document adapters remain future work.
@@ -40,7 +42,7 @@ Host CI currently stages the overlay twice to check idempotence, verifies that G
 
 - Model: **Ternary Bonsai 2.5 27B**.
 - Runtime baseline: **Garlic LLM 1.23**, pinned at `6b7dee70698a2dd21d0e9509316a23bff6e1557c`.
-- Garlic's OpenAI-compatible API is for development/diagnostics only; it must not be required for ordinary on-console use. The final app must use a verified same-process adapter to Garlic's resident inference runtime.
+- Garlic's OpenAI-compatible API is for development/diagnostics only; it must not be required for ordinary on-console use. The Workbench overlay now contains a same-process adapter to Garlic's resident inference runtime; target compilation and device behavior remain unverified.
 - Firmware 14.05 is a target for testing, not a confirmed supported version.
 
 ## Safety boundaries
