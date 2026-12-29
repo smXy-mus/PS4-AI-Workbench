@@ -77,3 +77,14 @@ A release cannot be called local-first unless general chat works with no workspa
 ## Beta release gate
 
 A beta is ready only when the live agent loop and task UI are connected, the integrated PKG builds reproducibly, and a tester can install and launch it on actual PS4 hardware. The first beta may restrict editing to supported text files; unsupported formats must be clearly identified rather than silently mishandled. Firmware and model capabilities must be listed only for configurations actually verified.
+
+
+## Alternative coding-model investigation (separate branch)
+- [ ] Select and checksum an authorized Qwen2.5-Coder-3B-Instruct GGUF artifact.
+- [ ] Prove pinned llama.cpp host inference and memory behavior at bounded contexts.
+- [ ] Build a backend-neutral interface and fake-backend tests without changing Garlic baseline.
+- [ ] Cross-compile a CPU-only llama.cpp smoke-test binary for PS4/OpenOrbis.
+- [ ] Measure actual model load, peak memory, tokens/sec, cancellation, and stability on PS4 Slim.
+- [ ] Integrate Qwen into Workbench only after all previous gates pass; preserve the Garlic baseline until then.
+
+See [Qwen Coder backend feasibility spike](QWEN_CODER_BACKEND_SPIKE.md). This investigation does not imply that GGUF loads in Garlic or that llama.cpp currently runs on PS4.
