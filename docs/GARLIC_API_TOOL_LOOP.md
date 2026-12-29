@@ -62,24 +62,16 @@ The pinned Garlic main loop takes queued API jobs before it dispatches the curre
 
 The overlay patch now redirects `api_chat_begin()` and `api_chat_step()` rendering to the saved Workbench backdrop while the Workbench is active, so API inference does not replace the explorer with Garlic's chat screen. The main thread remains occupied by inference during that request; the live agent UI still needs a task/progress state and cancellation handoff.
 
-The current Workbench integration deliberately does not use a worker. Its task runner calls the in-process adapter synchronously on Garlic's model-owning thread:
+The current Workbench integration deliberately does not use a worker. Its task runner calls the in-process adapter synchronously on Garlic's model-owning main thread:
 
 1. The Workbench prompt/editor owns the user task and selected workspace.
-2. A worker thread sends a non-streaming `/v1/chat/completions` request with `parallel_tool_calls: false`. It must never block the main UI thread.
-3. The existing Garlic main loop services the request through its normal API queue and keeps the already-loaded model as the sole inference owner.
-4. The worker parses the response with `wb_agent_parse_completion()`. For a tool call, it posts the parsed bounded call to a main-thread command queue; the owner thread invokes `wb_agent_execute_reply()` and returns the assistant/tool messages to the worker. The worker must never mutate the proposal store directly while the UI can inspect or apply it.
-5. It appends the assistant `tool_calls` message and matching `role: "tool"` result messages, then submits the next turn. Stop after a small fixed number of tool rounds (initially 8), on cancellation, or on an API error.
-6. Once the model returns a final answer, the worker posts the result and pending proposal IDs back to the Workbench UI. Apply/Discard stays on the UI thread and is never an AI tool.
+2. The local session builds a bounded OpenAI-compatible request with `parallel_tool_calls: false` and passes it directly to Garlic's existing `api_job()` runner using a reserved in-process sink descriptor.
+3. Garlic's normal prompt builder and generation loop use the already-loaded model; output is captured in caller-owned memory. No HTTP listener, socket, loopback request, worker, network access, or second model instance is involved.
+4. The session parses one assistant completion, validates a tool call against the allowlist, and invokes `wb_agent_execute_reply()` on the same thread that owns the workspace and proposal store.
+5. It appends the assistant tool-call message and matching tool result, then repeats up to eight rounds or until a final answer, cancellation, or bounded error.
+6. Staged file changes remain proposals. The model cannot apply or discard them; explicit user review and approval remain UI actions.
 
-Security and rendering requirements:
-
-- Prefer a loopback-only Garlic API listener for this internal client. If the listener remains LAN-accessible, require a configured Bearer key and do not silently enable an unauthenticated network API.
-- Do not connect to `127.0.0.1:8080` synchronously from Garlic's model/main thread. The request must originate from a separate worker so the main loop remains free to consume the queued API job.
-- `api_job()` currently uses Garlic's chat renderer while it generates. Before exposing it through Workbench, make its progress/end callbacks render the Workbench screen when that mode is active; do not let the chat renderer replace the explorer or diff review.
-- Keep the API response non-streaming for the first implementation. Streaming and partial-call cancellation can follow after the request/response state machine is tested.
-- Preserve the API's 1 MiB request limit, cap conversation history and tool rounds, and reserve completion tokens from the model's reported context length.
-- The proposal store and workspace are main-thread-owned until a tested lock/ownership model exists. A worker cancellation must close its socket and leave already-staged proposals available for explicit review; it must never auto-apply or auto-discard them.
-
+The main UI thread is occupied during synchronous inference, so the screen can redraw progress from Garlic's generation callbacks but cannot provide fully responsive interaction until that model call returns. A future cooperative/incremental runner is the route to non-blocking progress and cancellation; do not introduce a worker that competes with Garlic's model ownership.
 
 ## In-process Workbench adapter (implemented; build/device validation pending)
 
