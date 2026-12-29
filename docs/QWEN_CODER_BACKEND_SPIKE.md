@@ -131,3 +131,17 @@ The first code change should be a backend-neutral interface plus host-side fake 
 - No second model loaded alongside Garlic on PS4.
 - No unrestricted shell or arbitrary process execution exposed to the model.
 - No claim that Qwen is faster or better than Bonsai on PS4 before device measurements.
+
+## Backend contract progress
+
+The first backend-neutral contract slice is now present in `src/ai/workbench_model_backend.h/.c`:
+
+- lifecycle wrappers for initialize, model-info query, completion begin/poll, cancellation, and shutdown;
+- explicit state checks prevent overlapping requests and polling after completion;
+- model metadata includes file size, estimated runtime memory, context length, and capability flags;
+- the contract keeps runtime ownership behind callbacks and does not expose llama.cpp or Garlic internals to UI/workspace code;
+- a fake backend test covers initialization, metadata, pending/completed output, invalid transitions, cancellation, and shutdown.
+
+This is an interface and lifecycle test only. It is **not** a Qwen runtime, GGUF loader, llama.cpp integration, PS4 cross-build, or console proof. Garlic remains unchanged.
+
+The host CI workflow now also runs on this spike branch so the new contract is checked by the same portable build/test pipeline.
