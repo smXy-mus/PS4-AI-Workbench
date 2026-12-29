@@ -108,7 +108,7 @@ The pinned source was inspected directly before choosing the local integration b
 The overlay now uses a bounded in-process response sink around Garlic's existing request runner:
 
 1. `api.h` reserves `API_LOCAL_FD` as a sentinel that is not a socket descriptor.
-2. `api.c` routes `api_send(API_LOCAL_FD, ...)` into a caller-owned bounded memory buffer. `api_client_gone(API_LOCAL_FD)` returns false; it does not call any network API for this path.
+2. `api.c` routes `api_send(API_LOCAL_FD, ...)` into a caller-owned bounded memory buffer implemented by the portable, host-tested `workbench_local_sink.c` module. The sink rejects overflow atomically and always reserves space for a NUL terminator. `api_client_gone(API_LOCAL_FD)` returns false; it does not call any network API for this path.
 3. `api_run.inc` exposes `api_local_complete()`, which creates a stack-local `ApiJob` using the sentinel and invokes the existing static `api_job()` on the current Garlic model-owning thread. The adapter strips the HTTP framing from the captured bytes before returning the completion JSON.
 4. The Workbench task runner builds a bounded session request, calls `api_local_complete()`, parses one tool call, dispatches it through `wb_agent_execute_reply()` on the same thread, appends the matching assistant/tool messages, and repeats up to `WB_AGENT_MAX_ROUNDS`.
 5. Circle cancellation is propagated from Garlic's prompt/generation step into the session. The Workbench remains rendered during generation and displays the final answer.
