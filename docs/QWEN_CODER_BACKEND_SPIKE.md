@@ -37,7 +37,7 @@ Do not choose a model by parameter count alone. Record the exact repository, rev
 ## Pinned host build
 
 - llama.cpp source revision: `ggml-org/llama.cpp@7bbd213072979b31829186d401fdfd8bd917e655`.
-- Added `.github/workflows/llama-host-proof.yml` and `scripts/build_llama_host.sh` for a repeatable Linux CPU-only build.
+- Added `.github/workflows/llama-host-proof.yml` and `scripts/build_llama_host.sh` for a repeatable Linux CPU-only build. Added `scripts/run_qwen_host_smoke.sh` to record the exact model byte count/SHA-256 and run a short 2K-context prompt against a locally supplied GGUF.
 - GitHub Actions run `52562025909` completed successfully: CMake configuration, `llama-cli` compilation, and `llama-cli --version` verification all passed on Ubuntu 24.04.
 - The successful CI run proves the pinned CLI target builds on the Linux host; it does **not** yet prove GGUF loading or inference. The host configuration explicitly disables native tuning and x86-specific SSE4.2/AVX/AVX2/BMI2/FMA/F16C paths, plus optional accelerator backends and LLAMAFILE. This is a conservative portability build, not a tuned PS4 configuration.
 - The CLI target requires llama.cpp's server implementation in this pinned revision, so the build enables that dependency while building only `llama-cli`.
@@ -104,7 +104,7 @@ The backend must work with the console disconnected from the internet. No cloud 
 
 ### Gate 1 — Host proof
 - [x] Build a pinned llama.cpp revision on Linux with CPU-only settings (CI run `52562025909`).
-- [ ] Load the exact GGUF and run a deterministic short coding prompt.
+- [ ] Load the exact GGUF and run a deterministic short coding prompt with `scripts/run_qwen_host_smoke.sh /path/to/model.gguf`.
 - [ ] Verify chat template, stop tokens, context accounting, cancellation, and tool-call serialization.
 - [ ] Measure peak RSS at 2K / 4K / 8K contexts.
 - [ ] Add a small backend adapter with host tests; do not alter the existing Garlic adapter yet.
@@ -157,4 +157,4 @@ The first backend-neutral contract slice is now present in `src/ai/workbench_mod
 
 This is an interface and lifecycle test only. It is **not** a Qwen runtime, GGUF loader, llama.cpp integration, PS4 cross-build, or console proof. Garlic remains unchanged.
 
-The host CI workflow now also runs on this spike branch. The separate pinned llama.cpp CPU-only host workflow has passed its Linux CLI build and version check. The exact GGUF artifact, model hash, host inference, memory measurements, PS4 cross-build, and console tests remain open.
+The host CI workflow now also runs on this spike branch. The separate pinned llama.cpp CPU-only host workflow has passed its Linux CLI build and version check. The exact GGUF artifact, model hash, host inference, memory measurements, PS4 cross-build, and console tests remain open. The smoke runner is prepared and its shell syntax is checked in the pinned host workflow; it has not yet been run because no model artifact is present in the repository or CI.
