@@ -69,3 +69,4 @@ Garlic application code is GPL-3.0. Any distributed derivative must comply with 
 - [Safety model](docs/SAFETY.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Beta package build](docs/BUILD_BETA.md)
+- [Qwen Coder backend feasibility spike](docs/QWEN_CODER_BACKEND_SPIKE.md)
