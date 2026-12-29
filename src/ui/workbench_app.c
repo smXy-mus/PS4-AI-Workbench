@@ -54,6 +54,7 @@ static unsigned mouse_frame;
 static unsigned last_mouse_click_frame;
 static int last_mouse_click_row = -1;
 static const char *toast;
+static char pending_task[2048];
 
 int wb_ui_settings_row_at(int px, int py, int n);
 
@@ -154,6 +155,16 @@ void wb_app_toggle(void) {
 }
 
 int wb_app_active(void) { return active; }
+
+int wb_app_take_task(char *out, size_t capacity) {
+    size_t n;
+    if (!out || !capacity || !pending_task[0]) return 0;
+    n = strlen(pending_task);
+    if (n >= capacity) return 0;
+    memcpy(out, pending_task, n + 1);
+    pending_task[0] = '\\0';
+    return 1;
+}
 
 WbProposalStore* wb_app_proposals(void) {
     if (!proposal_store_ready) { wb_proposals_init(&proposal_store); proposal_store_ready = 1; }
@@ -502,6 +513,16 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         if (pressed & WB_INPUT_CROSS) { review_apply(); return; }
         if (pressed & 0x00000040u) { review_discard(); return; }
         if (pressed & 0x00000004u) { active = 0; in_review = 0; return; }
+        return;
+    }
+    if (pressed & WB_INPUT_CTRL_ENTER) {
+        char task[sizeof(pending_task)] = {0};
+        if (!keyboard) { toast = "Keyboard unavailable"; return; }
+        if (!keyboard(task, (int)sizeof(task) - 1, 0) || !task[0]) return;
+        task[sizeof(task) - 1] = '\\0';
+        snprintf(pending_task, sizeof(pending_task), "%s", task);
+        active = 0;
+        toast = NULL;
         return;
     }
     if (pressed & WB_INPUT_CTRL_R) { in_review = 1; review_selected = 0; review_confirm_armed = 0; toast = NULL; return; }
