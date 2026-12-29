@@ -51,6 +51,19 @@ int main(void) {
     assert(!wb_agent_build_request("model", "{}", "[]", 1024, request, sizeof(request)));
     assert(!wb_agent_build_request("model", "[]", "{}", 0, request, sizeof(request)));
 
+    /* Strict JSON validation: reject malformed primitive tokens and numbers. */
+    assert(!wb_agent_build_request("model", "[{\"role\":\"user\",\"content\":tru}]", "[]",
+                                   64, request, sizeof(request)));
+    assert(!wb_agent_build_request("model", "[]", "[{\"x\":01}]", 64,
+                                   request, sizeof(request)));
+    assert(!wb_agent_build_request("model", "[]", "[{\"x\":1.}]", 64,
+                                   request, sizeof(request)));
+    assert(!wb_agent_build_request("model", "[]", "[{\"x\":2e+}]", 64,
+                                   request, sizeof(request)));
+    assert(wb_agent_build_request("model", "[]",
+             "[{\"x\":true,\"y\":null,\"z\":-1.25e+3}]", 64,
+             request, sizeof(request)));
+
 
     {
         const char *parallel =
