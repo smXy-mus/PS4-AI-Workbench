@@ -2,7 +2,7 @@
 
 ## Goal
 
-Evaluate a fully local, offline coding-focused model for PS4 AI Workbench without putting model weights in Git. The first candidate is **Qwen2.5-Coder-3B-Instruct**, preferably a GGUF Q4_K_M build from an authorized source. This is a feasibility target, not a claim that it already runs on PS4.
+Evaluate fully local, offline GGUF inference for PS4 AI Workbench without putting model weights in Git. The original Qwen2.5-Coder-3B candidate has been superseded by the two-profile plan in [LOCAL_MODEL_CATALOG.md](LOCAL_MODEL_CATALOG.md): Qwen3-4B-Instruct-2507 as the general assistant and DeepSeek-Coder-6.7B-Instruct as the coding-specialist comparison. This remains a feasibility target, not a claim that either model already runs on PS4.
 
 The intended user experience remains the existing Workbench: general assistant chat plus repository/file tools, explicit review before edits, DualShock 4, keyboard, and mouse. The model is a coding specialist; deterministic Workbench tools remain responsible for file search, bounded reads, patch staging, validation, and safe application.
 
@@ -14,25 +14,16 @@ A Qwen path therefore requires a different inference backend. Do not run two mod
 
 ## Candidate model
 
-### Primary candidate
+### Current candidates
 
-- Model family: Qwen2.5-Coder
-- Variant: 3B Instruct
-- Container: GGUF
-- Initial quantization: Q4_K_M
-- Official model repository: `Qwen/Qwen2.5-Coder-3B-Instruct-GGUF`.
-- Exact candidate file: `qwen2.5-coder-3b-instruct-q4_k_m.gguf` (Hugging Face currently displays it as about 2.1 GB).
-- Model card lists 3.09B parameters, 36 layers, GQA (16 Q heads / 2 KV heads), and a 32,768-token advertised context. We will start at 2K; the advertised maximum is not a PS4 target.
-- Licence: **Qwen Research License Agreement**, not an OSI-style permissive licence. It grants use for non-commercial purposes only; commercial use requires a separate licence. Any redistribution has notice/agreement requirements. Do not package or redistribute weights until the intended use and terms are reviewed.
-- Exact repository revision, byte count, and SHA-256 are still unpinned; Gate 0 remains open.
-- Use: code generation, explanation, debugging, small-to-medium edits, and tool-directed repository work.
+The active model choice is now documented in [LOCAL_MODEL_CATALOG.md](LOCAL_MODEL_CATALOG.md):
 
-### Fallback / comparison
+- **Qwen3-4B-Instruct-2507 Q4_K_M** — primary general assistant and coding-capable model; initial test context 4K.
+- **DeepSeek-Coder-6.7B-Instruct Q4_K_M** — coding-specialist comparison; initial test context 4K and a higher memory-risk profile.
 
-- Qwen2.5-Coder-1.5B-Instruct Q4: smaller fallback if 3B fails memory or speed tests.
-- Qwen2.5-Coder-7B-Instruct Q4: not a first target; consider only after 3B is measured on hardware.
+The earlier Qwen2.5-Coder-3B candidate is no longer the primary target. Keep it out of the default model picker unless a later benchmark establishes a clear reason to retain it.
 
-Do not choose a model by parameter count alone. Record the exact repository, revision, filename, quantization, file size, SHA-256, and licence before accepting any model artifact. Do not commit weights to this repository.
+Do not choose a model by parameter count alone. Record the exact repository revision, filename, quantization, file size, SHA-256, and applicable model license before accepting any artifact. Do not commit weights to this repository.
 
 ## Pinned host build
 
