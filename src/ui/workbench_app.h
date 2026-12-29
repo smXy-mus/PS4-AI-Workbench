@@ -7,6 +7,8 @@ void wb_app_toggle(void);
 int wb_app_active(void);
 void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard);
 void wb_app_draw(void);
+/* Returns and clears a queued natural-language task for Garlic's resident model. */
+int wb_app_take_task(char *out, size_t capacity);
 
 #include "proposals.h"
 #include "workspace_c.h"
