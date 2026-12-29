@@ -33,7 +33,7 @@ static char descs[WB_UI_ENTRIES + 1][96];
 static char preview[WB_UI_TEXT];
 static char original[WB_UI_TEXT];
 static char opened_path[WB_PATH_MAX];
-static char note[640];
+static char note[WB_UI_TEXT];
 static char save_toast[160];
 static char filter_text[96];
 static char undo_text[WB_UI_TEXT];
@@ -155,6 +155,20 @@ void wb_app_toggle(void) {
 }
 
 int wb_app_active(void) { return active; }
+
+void wb_app_set_agent_result(const char *result, int ok, unsigned rounds) {
+    if (!active) return;
+    in_review = 0;
+    in_preview = 1;
+    preview_editable = 0;
+    opened_path[0] = '\0';
+    undo_valid = redo_valid = 0;
+    snprintf(preview, sizeof(preview), "%s", result ? result : "");
+    snprintf(note, sizeof(note), "Local assistant · %s · %u tool rounds\n\n%.3900s",
+             ok ? "completed" : "stopped or failed", rounds,
+             result && result[0] ? result : "No final answer was produced.");
+    toast = ok ? "Task completed · Ctrl+R to review staged changes" : "Task did not complete";
+}
 
 int wb_app_take_task(char *out, size_t capacity) {
     char excerpt[3072];
@@ -603,7 +617,7 @@ void wb_app_draw(void) {
     }
     if (in_preview) {
         SetRow rows[1] = {{"Text preview", NULL, NULL, SR_INFO, 0}};
-        draw_settings_page("Workbench", preview_editable ? "Text · double-click edit · □ Edit/save · L1 Undo · R1 Redo" : "File preview",
+        draw_settings_page("Workbench", preview_editable ? "Text · double-click edit · □ Edit/save · L1 Undo · R1 Redo" : (opened_path[0] ? "File preview" : "Assistant response · Circle back"),
                            rows, 1, 0, note, toast, toast ? 1.0f : 0.0f);
         draw_mouse_cursor();
         return;
