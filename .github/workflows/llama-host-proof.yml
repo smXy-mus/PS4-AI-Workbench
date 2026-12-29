@@ -7,6 +7,9 @@ on:
       - ".github/workflows/llama-host-proof.yml"
       - "docs/QWEN_CODER_BACKEND_SPIKE.md"
       - "scripts/build_llama_host.sh"
+      - "CMakeLists.txt"
+      - "src/ai/**"
+      - "tests/**"
   pull_request:
     branches: [workbench-gui]
   workflow_dispatch:
