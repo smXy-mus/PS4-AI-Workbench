@@ -1,0 +1,88 @@
+name: PS4 beta PKG
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [workbench-gui]
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "docs/BUILD_BETA.md"
+      - ".github/workflows/ps4-package.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-ps4-pkg:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Workbench
+        uses: actions/checkout@v4
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl xz-utils tar python3 git libicu70
+          
+      - name: Install .NET runtime for PkgTool
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install OpenOrbis PS4 toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/OpenOrbis/PS4Toolchain"
+          mkdir -p "$root"
+          curl -fL --retry 3 \
+            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/v0.5.4.tar.gz \
+            -o /tmp/openorbis.tar.gz
+          tar -xzf /tmp/openorbis.tar.gz -C "$root"
+          chmod +x "$root"/bin/linux/* || true
+          test -x "$root/bin/linux/create-gp4"
+          test -x "$root/bin/linux/PkgTool.Core"
+          test -f "$root/link.x"
+          test -f "$root/samples/hello_world/sce_sys/about/right.sprx"
+
+      - name: Install Zig compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/zig"
+          curl -fL --retry 3 https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz -o /tmp/zig.tar.xz
+          tar -xJf /tmp/zig.tar.xz -C /tmp
+          install -m 0755 /tmp/zig-linux-x86_64-0.13.0/zig "$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/zig/zig"
+          "$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/zig/zig" version
+
+      - name: Bootstrap pinned Garlic and apply Workbench
+        run: bash scripts/bootstrap_garlic.sh
+
+      - name: Build 27B test-title PKG
+        env:
+          GARLIC_TOOLCHAIN: ${{ github.workspace }}/vendor/garlic-llm/toolchain
+        run: bash scripts/build_beta_pkg.sh
+
+      - name: Verify package and calculate checksum
+        id: pkg
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg="vendor/garlic-llm/build/chat/IV0000-PSAI00029_00-PS4LOCALAICHAT29.pkg"
+          test -s "$pkg"
+          sha256sum "$pkg" | tee pkg.sha256
+          echo "path=$pkg" >> "$GITHUB_OUTPUT"
+          echo "size=$(stat -c %s "$pkg")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload installable PKG
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS4-AI-Workbench-27B-test-PKG
+          path: |
+            ${{ steps.pkg.outputs.path }}
+            pkg.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
