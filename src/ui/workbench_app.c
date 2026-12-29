@@ -597,9 +597,9 @@ void wb_app_draw(void) {
     char path[WB_PATH_MAX + 128];
     snprintf(path, sizeof(path), "Workbench  /  %s%s%s", cwd[0] ? cwd : "root",
              filter_text[0] ? "  ·  Filter: " : "", filter_text);
-    char hint[160];
-    if (!entry_count) snprintf(hint, sizeof(hint), "Empty folder  ·  □ Create file  ·  O Back  ·  △ Close");
-    else snprintf(hint, sizeof(hint), "%u-%u of %u · Ctrl+F Search · Ctrl+P Quick open · click select · double-click open · wheel scroll · right-click back",
+    char hint[224];
+    if (!entry_count) snprintf(hint, sizeof(hint), "Empty folder · □ Create file · O Back · △ Close · Ctrl+Enter Ask local assistant");
+    else snprintf(hint, sizeof(hint), "%u-%u of %u · Ctrl+Enter Ask local assistant · Ctrl+F Search · Ctrl+P Quick open · click select · double-click open · wheel scroll · right-click back",
                   (unsigned)(first_visible + 1), (unsigned)(first_visible + (size_t)shown),
                   (unsigned)entry_count);
     draw_settings_page(path, "Workspace", rows, shown, selected - first_visible,
