@@ -414,12 +414,14 @@ build_chat = main.parents[1] / "build_chat.py"
 build_text = build_chat.read_text(encoding="utf-8")
 old_libs = '"-lSceSystemService", "-lSceNet"]'
 new_libs = '"-lSceSystemService", "-lSceNet", "-lSceKeyboard"]'
-if new_libs not in build_text:
+# Idempotent: the overlay may already have appended SceHttp/SceSsl after
+# SceKeyboard on a previous application pass.
+if "-lSceKeyboard" not in build_text:
     if build_text.count(old_libs) != 1:
         raise SystemExit("Cannot safely add libSceKeyboard to Garlic linker libraries")
     build_text = build_text.replace(old_libs, new_libs, 1)
     build_chat.write_text(build_text, encoding="utf-8")
-if new_libs not in build_chat.read_text(encoding="utf-8"):
+if "-lSceKeyboard" not in build_chat.read_text(encoding="utf-8"):
     raise SystemExit("libSceKeyboard linker dependency was not installed")
 
 print("Garlic Workbench uses the resident model through an in-process tool loop; USB keyboard imports link via libSceKeyboard.")
