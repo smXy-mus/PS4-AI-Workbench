@@ -1,6 +1,7 @@
 #define _XOPEN_SOURCE 700
 #include "workbench_model_download_ps4.h"
 
+#include <stdbool.h>
 #include <orbis/Http.h>
 #include <orbis/Net.h>
 #include <orbis/Ssl.h>
