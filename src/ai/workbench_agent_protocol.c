@@ -119,11 +119,40 @@ static int value(Json *j, Value *v, int depth) {
             ws(j);
         }
     } else {
+        /* JSON primitives must be exact literals or a valid JSON number.
+         * The previous delimiter scan accepted tokens such as "tru" and
+         * "01", allowing malformed tool arguments/catalogs through validation. */
         v->type = 'p';
-        while (j->pos < j->n && j->p[j->pos] != ',' && j->p[j->pos] != '}' &&
-               j->p[j->pos] != ']' && j->p[j->pos] != ' ' && j->p[j->pos] != '\n' &&
-               j->p[j->pos] != '\r' && j->p[j->pos] != '\t') ++j->pos;
-        if (j->pos == v->start) return 0;
+        if (j->n - j->pos >= 4 && !memcmp(j->p + j->pos, "true", 4)) {
+            j->pos += 4;
+        } else if (j->n - j->pos >= 5 && !memcmp(j->p + j->pos, "false", 5)) {
+            j->pos += 5;
+        } else if (j->n - j->pos >= 4 && !memcmp(j->p + j->pos, "null", 4)) {
+            j->pos += 4;
+        } else {
+            size_t p = j->pos;
+            if (j->p[p] == '-') ++p;
+            if (p >= j->n) return 0;
+            if (j->p[p] == '0') {
+                ++p;
+                if (p < j->n && j->p[p] >= '0' && j->p[p] <= '9') return 0;
+            } else {
+                if (j->p[p] < '1' || j->p[p] > '9') return 0;
+                while (p < j->n && j->p[p] >= '0' && j->p[p] <= '9') ++p;
+            }
+            if (p < j->n && j->p[p] == '.') {
+                ++p;
+                if (p >= j->n || j->p[p] < '0' || j->p[p] > '9') return 0;
+                while (p < j->n && j->p[p] >= '0' && j->p[p] <= '9') ++p;
+            }
+            if (p < j->n && (j->p[p] == 'e' || j->p[p] == 'E')) {
+                ++p;
+                if (p < j->n && (j->p[p] == '+' || j->p[p] == '-')) ++p;
+                if (p >= j->n || j->p[p] < '0' || j->p[p] > '9') return 0;
+                while (p < j->n && j->p[p] >= '0' && j->p[p] <= '9') ++p;
+            }
+            j->pos = p;
+        }
     }
     v->end = j->pos;
     return 1;
