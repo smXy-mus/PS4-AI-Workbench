@@ -82,8 +82,8 @@ int main(void) {
 
     {
         const char *empty_id =
-            "{\\"choices\\":[{\\"message\\":{\\"content\\":null,\\"tool_calls\\":["
-            "{\\"id\\":\\"\\",\\"function\\":{\\"name\\":\\"read_workspace_file\\",\\"arguments\\":\\"{}\\"}}]}}]}";
+            "{\"choices\":[{\"message\":{\"content\":null,\"tool_calls\":["
+            "{\"id\":\"\",\"function\":{\"name\":\"read_workspace_file\",\"arguments\":\"{}\"}}]}}]}";
         assert(!wb_agent_parse_completion(empty_id, strlen(empty_id), &reply));
     }
 
