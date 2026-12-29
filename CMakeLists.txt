@@ -19,6 +19,7 @@ add_library(workbench_core
     src/ai/workbench_agent_session.c
     src/ai/workbench_local_sink.c
     src/ai/workbench_model_backend.c
+    src/ai/workbench_model_catalog.c
 )
 target_include_directories(workbench_core PUBLIC src src/workspace src/ai)
 
@@ -63,6 +64,10 @@ if(BUILD_TESTING)
     add_executable(workbench_model_backend_tests tests/workbench_model_backend_tests.c)
     target_link_libraries(workbench_model_backend_tests PRIVATE workbench_core)
     add_test(NAME workbench_model_backend_tests COMMAND workbench_model_backend_tests)
+
+    add_executable(workbench_model_catalog_tests tests/workbench_model_catalog_tests.c)
+    target_link_libraries(workbench_model_catalog_tests PRIVATE workbench_core)
+    add_test(NAME workbench_model_catalog_tests COMMAND workbench_model_catalog_tests)
 
     add_executable(ui_mouse_hit_test tests/ui_mouse_hit_test.c)
     add_test(NAME ui_mouse_hit_test COMMAND ui_mouse_hit_test)
