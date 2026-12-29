@@ -55,6 +55,7 @@ grep -q 'api_local_complete' "$CHAT/api_run.inc"
 grep -q 'wb_run_local_agent_task' "$CHAT/api_run.inc"
 grep -q 'wb_agent_session_run' "$CHAT/api_run.inc"
 grep -q 'wb_agent_execute_reply' "$CHAT/api_run.inc"
+grep -q '#include "workbench_local_sink.h"' "$CHAT/main.c"
 grep -q 'wb_run_local_agent_task(wb_task)' "$CHAT/main.c"
 if grep -q 'start_turn(wb_task)' "$CHAT/main.c"; then
   echo "Workbench task regressed to Garlic plain chat; refusing overlay." >&2
