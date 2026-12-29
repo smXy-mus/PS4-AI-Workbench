@@ -33,5 +33,5 @@ fi
 echo "Garlic source pinned at $ACTUAL"
 echo "Source location: $DEST"
 echo "No model weights or PKG files were downloaded."
-"$ROOT/scripts/apply_garlic_workbench.sh"
+bash "$ROOT/scripts/apply_garlic_workbench.sh"
 echo "Review docs/UPSTREAM_PORT.md before changing upstream files."
