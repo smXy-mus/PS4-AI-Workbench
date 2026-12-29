@@ -258,7 +258,7 @@ int wb_agent_parse_completion(const char *json, size_t length, WbAgentReply *rep
     if (calls.type != 'a') return 0;
     if (array_empty(&j, calls)) return 1;
     if (array_has_second(&j, calls) || !array_first(&j, calls, &call) || call.type != 'o') return 0;
-    if (!object_get(&j, call, "id", &id) || !copy_string(&j, id, reply->calls[0].id, sizeof(reply->calls[0].id), 1) ||
+    if (!object_get(&j, call, "id", &id) || !copy_string(&j, id, reply->calls[0].id, sizeof(reply->calls[0].id), 0) ||
         !object_get(&j, call, "function", &fn) || fn.type != 'o' ||
         !object_get(&j, fn, "name", &name) || !copy_string(&j, name, reply->calls[0].name, sizeof(reply->calls[0].name), 0) ||
         !object_get(&j, fn, "arguments", &args)) return 0;
