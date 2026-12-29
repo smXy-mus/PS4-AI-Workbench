@@ -104,7 +104,7 @@ The backend must work with the console disconnected from the internet. No cloud 
 
 ### Gate 1 — Host proof
 - [x] Build a pinned llama.cpp revision on Linux with CPU-only settings (CI run `52562025909`).
-- [ ] Load the exact GGUF and run a deterministic short coding prompt with `scripts/run_qwen_host_smoke.sh /path/to/model.gguf`.
+- [ ] Load the exact GGUF and run a deterministic short coding prompt with `bash scripts/run_qwen_host_smoke.sh /path/to/model.gguf`.
 - [ ] Verify chat template, stop tokens, context accounting, cancellation, and tool-call serialization.
 - [ ] Measure peak RSS at 2K / 4K / 8K contexts.
 - [ ] Add a small backend adapter with host tests; do not alter the existing Garlic adapter yet.
