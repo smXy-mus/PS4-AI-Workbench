@@ -2,7 +2,7 @@ name: Host tests
 
 on:
   push:
-    branches: [main, garlic-integration, workbench-gui]
+    branches: [main, garlic-integration, workbench-gui, qwen-coder-spike]
   pull_request:
 
 jobs:
