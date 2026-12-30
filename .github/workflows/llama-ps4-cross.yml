@@ -61,8 +61,8 @@ jobs:
 
       - name: Cross-compile llama.cpp and Workbench backend
         env:
-          GARLIC_TOOLCHAIN: \${{ github.workspace }}/toolchain
-          LLAMA_CPP_SOURCE_DIR: \${{ github.workspace }}/vendor/llama.cpp
+          GARLIC_TOOLCHAIN: ${{ github.workspace }}/toolchain
+          LLAMA_CPP_SOURCE_DIR: ${{ github.workspace }}/vendor/llama.cpp
           BUILD_JOBS: "2"
         run: bash scripts/build_llama_ps4.sh
 
