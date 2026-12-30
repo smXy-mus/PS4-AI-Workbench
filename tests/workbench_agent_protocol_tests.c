@@ -15,7 +15,7 @@ int main(void) {
         assert(wb_agent_parse_messages(history, parsed, WB_AGENT_CHAT_MESSAGE_MAX, &count));
         assert(count == 3);
         assert(!strcmp(parsed[1].role, "assistant"));
-        assert(strstr(parsed[1].content, "requested a workspace tool") != NULL);
+        assert(strstr(parsed[1].content, "read_workspace_file") != NULL);
         assert(!strcmp(parsed[2].role, "tool"));
         assert(strstr(parsed[2].content, "\"ok\"") != NULL);
         assert(!wb_agent_parse_messages(
