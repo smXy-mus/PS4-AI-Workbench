@@ -31,6 +31,12 @@ jobs:
           ref: v3.6.2
           path: vendor/mbedtls
           submodules: recursive
+      - name: Checkout pinned curl source
+        uses: actions/checkout@v4
+        with:
+          repository: curl/curl
+          ref: curl-8_12_1
+          path: vendor/curl
       - name: Checkout pinned llama.cpp source
         uses: actions/checkout@v4
         with:
@@ -65,6 +71,7 @@ jobs:
           GARLIC_TOOLCHAIN: ${{ github.workspace }}/toolchain
           LLAMA_CPP_SOURCE_DIR: ${{ github.workspace }}/vendor/llama.cpp
           MBEDTLS_SOURCE_DIR: ${{ github.workspace }}/vendor/mbedtls
+          CURL_SOURCE_DIR: ${{ github.workspace }}/vendor/curl
           BUILD_JOBS: "2"
         run: bash scripts/build_llama_ps4.sh
 
