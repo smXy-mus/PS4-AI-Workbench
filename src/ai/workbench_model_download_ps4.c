@@ -49,7 +49,7 @@ static int load_https_ca_bundle(void){
   g_ca_pem[count].ptr=begin;g_ca_pem[count].size=(size_t)(after-begin);
   g_ca_refs[count]=&g_ca_pem[count];++count;cursor=after;
  }
- if(count==0||strstr(g_ca_bundle,end_marker)!=NULL){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
+ if(count==0){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
  native_result=sceHttpsLoadCert(g_http_ctx,(int32_t)count,g_ca_refs,NULL,NULL);
  if(native_result<0){g_last_http_errno=native_result;return -270000000-(native_result&0x00ffffff);}
  g_ca_bundle_loaded=1;return 0;
@@ -57,7 +57,7 @@ static int load_https_ca_bundle(void){
 void wb_model_download_cancel(void){pthread_mutex_lock(&g_cancel_lock);g_cancel_requested=1;pthread_mutex_unlock(&g_cancel_lock);}
 void wb_model_download_clear_cancel(void){pthread_mutex_lock(&g_cancel_lock);g_cancel_requested=0;pthread_mutex_unlock(&g_cancel_lock);}
 static int http_initialize(void){
- if(g_http_ctx>0)return 0;
+ if(g_http_ctx>0)return load_https_ca_bundle();
  if(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET)<0||sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_HTTP)<0||sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL)<0)return -1;
  if(sceNetInit()<0)return -1;
  g_net_pool=sceNetPoolCreate("wbModelNet",WB_NET_POOL_SIZE,0);if(g_net_pool<0)return -1;
