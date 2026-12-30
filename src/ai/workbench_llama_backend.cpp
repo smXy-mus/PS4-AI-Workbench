@@ -132,8 +132,10 @@ void generation_worker(LlamaBackendState * state,
     sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
     if (!sampler) failed = true;
     if (!failed) {
-        llama_sampler_chain_add(sampler, llama_sampler_init_greedy());
-        batch = llama_batch_ext_init(state->context);
+        llama_sampler * greedy = llama_sampler_init_greedy();
+        if (!greedy) failed = true;
+        else llama_sampler_chain_add(sampler, greedy);
+        if (!failed) batch = llama_batch_ext_init(state->context);
         if (!batch) failed = true;
     }
 
@@ -207,20 +209,6 @@ int backend_initialize(void * opaque, const char * model_path,
     if (!state->vocab) goto fail;
 
     {
-        llama_context_params params = llama_context_default_params();
-        params.n_ctx = state->context_tokens;
-        params.n_batch = kMaxBatch;
-        params.n_ubatch = kMaxBatch;
-        params.n_seq_max = 1;
-        state->context = llama_init_from_model(state->model, params);
-        if (!state->context) goto fail;
-        llama_set_n_threads(state->context, static_cast<int32_t>(state->threads),
-                            static_cast<int32_t>(state->threads));
-        llama_set_abort_callback(state->context, abort_callback, state);
-    }
-
-    state->model_file_bytes = file_bytes;
-    {
         const uint64_t model_bytes = llama_model_size(state->model);
         const uint64_t layers = static_cast<uint64_t>(
             std::max<int32_t>(1, llama_model_n_layer(state->model)));
@@ -235,7 +223,21 @@ int backend_initialize(void * opaque, const char * model_path,
                                   layers * kv_heads * head_dim * 2u * sizeof(uint16_t);
         state->estimated_runtime_bytes = model_bytes + kv_bytes +
                                          kFixedRuntimeReserve;
+        if (state->estimated_runtime_bytes > kDefaultMemoryBudget) goto fail;
+
+        llama_context_params params = llama_context_default_params();
+        params.n_ctx = state->context_tokens;
+        params.n_batch = kMaxBatch;
+        params.n_ubatch = kMaxBatch;
+        params.n_seq_max = 1;
+        state->context = llama_init_from_model(state->model, params);
+        if (!state->context) goto fail;
+        llama_set_n_threads(state->context, static_cast<int32_t>(state->threads),
+                            static_cast<int32_t>(state->threads));
+        llama_set_abort_callback(state->context, abort_callback, state);
     }
+
+    state->model_file_bytes = file_bytes;
     state->model_path = model_path;
     state->initialized = true;
     return 0;
