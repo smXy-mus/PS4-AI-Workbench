@@ -464,7 +464,7 @@ if WB_GGUF_DIR:
     missing = [name for name in gguf_archives if not os.path.isfile(os.path.join(WB_GGUF_DIR, name))]
     if missing:
         sys.exit("GGUF runtime archives missing: " + ", ".join(missing))
-    WB_GGUF_LINK_ARGS = ["--start-group"] + [
+    WB_GGUF_LINK_ARGS = ["-L", str(b.OO / "lib"), "--start-group"] + [
         os.path.join(WB_GGUF_DIR, name) for name in gguf_archives
     ] + ["--end-group", "-lc++", "-lc++abi", "-lunwind"]
 
