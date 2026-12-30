@@ -74,7 +74,7 @@ uint64_t estimate_preflight(uint64_t file_bytes, uint32_t context_tokens) {
 
 void mark_finished(LlamaBackendState * state, bool failed) {
     std::lock_guard<std::mutex> lock(state->mutex);
-    state->failed = failed;
+    state->failed = state->failed || failed;
     state->running = false;
     state->finished = true;
 }
@@ -260,7 +260,8 @@ fail:
 
 int backend_get_info(void * opaque, WbModelInfo * info) {
     LlamaBackendState * state = static_cast<LlamaBackendState *>(opaque);
-    if (!state || !state->initialized || !info || state->running) return -1;
+    if (!state || !state->initialized || !info) return -1;
+    { std::lock_guard<std::mutex> lock(state->mutex); if (state->running) return -1; }
     std::memset(info, 0, sizeof(*info));
     std::snprintf(info->backend_name, sizeof(info->backend_name), "%s", "llama.cpp CPU");
     if (llama_model_desc(state->model, info->model_name,
@@ -279,8 +280,9 @@ int backend_get_info(void * opaque, WbModelInfo * info) {
 int backend_begin(void * opaque, const WbModelCompletionRequest * request) {
     LlamaBackendState * state = static_cast<LlamaBackendState *>(opaque);
     if (!state || !state->initialized || !request || !request->messages_json ||
-        !request->max_tokens || request->max_tokens > 1024 || state->running)
+        !request->max_tokens || request->max_tokens > 1024)
         return -1;
+    { std::lock_guard<std::mutex> lock(state->mutex); if (state->running) return -1; }
     if (request->tools_json && std::strcmp(request->tools_json, "[]") != 0)
         return -1;
 
