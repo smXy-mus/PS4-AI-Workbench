@@ -1,7 +1,9 @@
 # PS4 native inference integration findings
 
-Status: source audit only. This document records what is verified in the pinned
-Garlic source; it does not claim a Workbench model adapter or PS4 runtime test.
+Status: source audit plus build-integrated adapter. The pinned overlay already
+contains an in-process Workbench-to-Garlic transport. Its code compiles in the
+current PS4 test-title workflow; live inference on the physical console remains
+unverified.
 
 ## Pinned baseline
 
@@ -29,11 +31,13 @@ The pinned `chat/engine.h` exposes the core lifecycle and token-step calls:
 - state/cache helpers for conversation persistence and bounded context.
 
 The existing application owns an `Engine` instance in `chat/main.c`, loads
-it during startup, and advances it from the main loop. The source also has an
-OpenAI-compatible API (`chat/api.c`, `chat/api_run.inc`) that queues jobs and
-runs them on that same engine between UI turns. That API is a LAN-facing
-feature, not a cloud dependency, and should not be enabled as a substitute
-for an in-process Workbench adapter.
+it during startup, and advances it from the main loop. The Workbench overlay
+already patches `chat/api.h`, `chat/api.c`, and `chat/api_run.inc` to add
+`api_local_complete()`: it creates an in-memory `ApiJob`, sends output to a
+bounded local sink, and reuses Garlic's prompt builder and generation path.
+`wb_run_local_agent_task()` calls that bridge synchronously on the model-owning
+main thread. `API_LOCAL_FD` is a sentinel, not a socket; the local path does not
+enable the LAN API, open a listener, or use HTTP.
 
 ## Recommended implementation order
 
@@ -58,9 +62,9 @@ for an in-process Workbench adapter.
 The Linux llama.cpp CLI build remains a useful host portability experiment,
 but it is not a PS4 runtime and must not be described as one. A CPU-only
 llama.cpp port would add a second inference implementation and a substantial
-memory/performance risk on the PS4 Slim. The next PS4-facing experiment should
-therefore test whether the existing native Garlic engine can serve the
-Workbench backend contract in-process.
+memory/performance risk on the PS4 Slim. The existing overlay already routes
+agent requests through Garlic's resident model in-process; the next PS4-facing
+work is to harden and validate that bridge rather than build another runtime.
 
 This does **not** mean that Qwen3-4B GGUF or DeepSeek-Coder GGUF can be loaded
 by Garlic. They remain separate model/runtime experiments unless a compatible
@@ -68,9 +72,12 @@ conversion and engine implementation is demonstrated.
 
 ## Explicitly unverified
 
-- No in-process Workbench-to-Garlic adapter exists yet.
-- No proof yet that the current overlay can safely access the app's static
-  engine state or generation loop without changing upstream ownership.
-- No PS4 test has been run for the downloader or model loading.
+- The in-process bridge is compiled into the test-title PKG, but has not yet
+  been exercised on the physical PS4.
+- The adapter reuses the API job/generation path rather than accessing the
+  static `Engine` object directly; lifetime and cancellation behavior still
+  need dedicated tests.
+- No PS4 test has been run for the downloader, model loading, or live
+  Workbench inference.
 - No standalone 27B weight URL/checksum is wired into the Workbench downloader.
 - No claim is made that the current test PKG is a usable Workbench beta.
