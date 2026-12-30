@@ -9,10 +9,11 @@ extern "C" {
 
 typedef void (*WbModelDownloadProgress)(uint64_t received, uint64_t total, void *user);
 
-/* Downloads a GGUF over verified HTTPS into /data/ai-workbench/models.
- * Keeps a .part file on interruption and resumes with HTTP Range next time.
- * Returns 0 only after HTTP completion, expected-size validation (when nonzero),
- * GGUF magic validation, fsync, and atomic rename. Does not bypass TLS checks. */
+/* Downloads an opaque model asset over verified HTTPS into
+ * /data/ai-workbench/models. Keeps a .part file on interruption and resumes
+ * with HTTP Range next time. Returns 0 only after HTTP completion, optional
+ * exact-size validation, fsync, and atomic rename. This does not validate a
+ * model-specific checksum or make the asset loadable by any runtime. */
 int wb_model_download_https(const char *url,
                             const char *filename,
                             uint64_t expected_size,
