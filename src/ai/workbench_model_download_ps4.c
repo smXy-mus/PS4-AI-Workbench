@@ -72,25 +72,25 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  if(http_initialize()!=0)return -2;
  buffer=(uint8_t*)malloc(WB_DOWNLOAD_CHUNK);if(!buffer)return -6;
  tpl=sceHttpCreateTemplate(g_http_ctx,WB_HTTP_AGENT,ORBIS_HTTP_VERSION_1_1,1);
- if(tpl<0)goto done;
+ if(tpl<0){result=-21;goto done;}
  /* Orbis SDK declares this setter as void. */
  sceHttpSetAutoRedirect(tpl, true);
- conn=sceHttpCreateConnectionWithURL(tpl,url,1);if(conn<0)goto done;
- req=sceHttpCreateRequestWithURL(conn,ORBIS_METHOD_GET,url,0);if(req<0)goto done;
- if(existing){snprintf(range,sizeof(range),"bytes=%llu-",(unsigned long long)existing);if(sceHttpAddRequestHeader(req,"Range",range,0)<0)goto done;}
- if(sceHttpSendRequest(req,NULL,0)<0||sceHttpGetStatusCode(req,&status)<0)goto done;
+ conn=sceHttpCreateConnectionWithURL(tpl,url,1);if(conn<0){result=-22;goto done;}
+ req=sceHttpCreateRequestWithURL(conn,ORBIS_METHOD_GET,url,0);if(req<0){result=-23;goto done;}
+ if(existing){snprintf(range,sizeof(range),"bytes=%llu-",(unsigned long long)existing);if(sceHttpAddRequestHeader(req,"Range",range,0)<0){result=-24;goto done;}}
+ if(sceHttpSendRequest(req,NULL,0)<0){result=-25;goto done;}if(sceHttpGetStatusCode(req,&status)<0){result=-26;goto done;}
  if(download_cancelled()){result=-5;goto done;}
- if(existing&&status==206)append=1;else if(status==200){existing=0;append=0;}else goto done;
+ if(existing&&status==206)append=1;else if(status==200){existing=0;append=0;}else {result=-1000-status;goto done;}
  if(sceHttpGetResponseContentLength(req,&len_type,&content_length)==0&&len_type==ORBIS_HTTP_CONTENTLEN_EXIST)total=(uint64_t)content_length+(append?existing:0);
- if(expected_size&&total&&total!=expected_size)goto done;
- fp=fopen(part_path,append?"ab":"wb");if(!fp)goto done;
+ if(expected_size&&total&&total!=expected_size){result=-27;goto done;}
+ fp=fopen(part_path,append?"ab":"wb");if(!fp){result=-28;goto done;}
  received=existing;
- for(;;){int n;if(download_cancelled()){result=-5;goto done;}n=sceHttpReadData(req,buffer,WB_DOWNLOAD_CHUNK);if(n<0)goto done;if(n==0)break;if(fwrite(buffer,1,(size_t)n,fp)!=(size_t)n)goto done;received+=(uint64_t)n;if(expected_size&&received>expected_size)goto done;if(progress)progress(received,expected_size?expected_size:total,user);}
- if(fflush(fp)!=0||fsync(fileno(fp))!=0)goto done;
+ for(;;){int n;if(download_cancelled()){result=-5;goto done;}n=sceHttpReadData(req,buffer,WB_DOWNLOAD_CHUNK);if(n<0){result=-29;goto done;}if(n==0)break;if(fwrite(buffer,1,(size_t)n,fp)!=(size_t)n){result=-30;goto done;}received+=(uint64_t)n;if(expected_size&&received>expected_size){result=-31;goto done;}if(progress)progress(received,expected_size?expected_size:total,user);}
+ if(fflush(fp)!=0||fsync(fileno(fp))!=0){result=-32;goto done;}
  if(fclose(fp)!=0){fp=NULL;goto done;}fp=NULL;
- if(expected_size&&received!=expected_size)goto done;
- if(verify_file(part_path,expected_size,expected_sha256)!=0)goto done;
- if(rename(part_path,final_path)!=0)goto done;
+ if(expected_size&&received!=expected_size){result=-33;goto done;}
+ {int verify_result=verify_file(part_path,expected_size,expected_sha256);if(verify_result!=0){result=-40+verify_result;goto done;}}
+ if(rename(part_path,final_path)!=0){result=-34;goto done;}
  result=0;
 done:
  if(fp)fclose(fp);close_request(req,conn,tpl);free(buffer);return result;
