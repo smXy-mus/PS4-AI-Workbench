@@ -1123,9 +1123,10 @@ void wb_app_draw(void) {
         else if (state == 2 && result == -32) snprintf(detail, sizeof(detail), "Could not flush model data to storage.");
         else if (state == 2 && result == -33) snprintf(detail, sizeof(detail), "Download incomplete: received size differs from catalog.");
         else if (state == 2 && result == -34) snprintf(detail, sizeof(detail), "Verified file could not be renamed into place.");
-        else if (state == 2 && result == -39) snprintf(detail, sizeof(detail), "Downloaded file is not valid GGUF.");
-        else if (state == 2 && result == -37) snprintf(detail, sizeof(detail), "Downloaded file size differs from catalog.");
-        else if (state == 2 && result == -36) snprintf(detail, sizeof(detail), "Downloaded file SHA-256 differs from catalog.");
+        else if (state == 2 && result == -41) snprintf(detail, sizeof(detail), "Could not read the downloaded file for verification; check storage and file access.");
+        else if (state == 2 && result == -42) snprintf(detail, sizeof(detail), "Downloaded file is not valid GGUF (bad or missing GGUF magic).");
+        else if (state == 2 && result == -43) snprintf(detail, sizeof(detail), "Downloaded file size differs from catalog.");
+        else if (state == 2 && result == -44) snprintf(detail, sizeof(detail), "Downloaded file SHA-256 differs from catalog.");
         else if (state == 2) snprintf(detail, sizeof(detail), "Download failed (code %d). Error now identifies the failing stage.", result);
         else snprintf(detail, sizeof(detail), "Qwen: 2.50 GB · general assistant and coding\nDeepSeek Coder: 4.08 GB · coding specialist\n\nCross downloads with HTTPS + SHA-256. R1 loads the selected verified GGUF into the local inference runtime.");
         SetRow rows[3] = {
