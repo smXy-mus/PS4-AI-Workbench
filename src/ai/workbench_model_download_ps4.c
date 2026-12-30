@@ -49,30 +49,83 @@ static int verify_file(const char*path,uint64_t expected_size,const char*expecte
  wb_sha256_final(&c,digest);wb_sha256_hex(digest,hex);return expected_sha&&strcmp(hex,expected_sha)!=0?-4:0;
 }
 int wb_model_download_https_verified(const char*url,const char*filename,uint64_t expected_size,const char*expected_sha256,WbModelDownloadProgress progress,void*user){
- char final_path[256],part_path[264],range[64];int tpl=-1,conn=-1,req=-1,status=0,len_type=0;size_t content_length=0;
- uint8_t *buffer=NULL;uint64_t existing=0,received=0,total=0;FILE*fp=NULL;int result=-1,append=0;
- if(!url||strncmp(url,"https://",8)!=0||!safe_filename(filename)||!expected_sha256||strlen(expected_sha256)!=64)return -1;
- if(download_cancelled())return -5;if(mkdir("/data/ai-workbench",0700)!=0&&errno!=EEXIST)return -3;if(mkdir(WB_MODEL_DIR,0700)!=0&&errno!=EEXIST)return -3;
- if(snprintf(final_path,sizeof(final_path),"%s/%s",WB_MODEL_DIR,filename)>=(int)sizeof(final_path)||snprintf(part_path,sizeof(part_path),"%s.part",final_path)>=(int)sizeof(part_path))return -3;\n if(http_initialize()!=0)return -2;\n buffer=(uint8_t*)malloc(WB_DOWNLOAD_CHUNK);if(!buffer)return -6;
+ char final_path[256],part_path[264],range[64];
+ int tpl=-1,conn=-1,req=-1,status=0,len_type=0,result=-1,append=0;
+ size_t content_length=0;
+ uint8_t *buffer=NULL;
+ uint64_t existing=0,received=0,total=0;
+ FILE*fp=NULL;
+ struct stat st;
+
+ if(!url||strncmp(url,"https://",8)!=0||!safe_filename(filename)||
+    !expected_sha256||strlen(expected_sha256)!=64)return -1;
+ if(mkdir("/data/ai-workbench",0700)!=0&&errno!=EEXIST)return -3;
+ if(mkdir(WB_MODEL_DIR,0700)!=0&&errno!=EEXIST)return -3;
+ if(snprintf(final_path,sizeof(final_path),"%s/%s",WB_MODEL_DIR,filename)>=(int)sizeof(final_path)||
+    snprintf(part_path,sizeof(part_path),"%s.part",final_path)>=(int)sizeof(part_path))return -3;
+
+ /* A previously verified model is usable without initializing the network. */
  if(verify_file(final_path,expected_size,expected_sha256)==0)return 0;
- {struct stat st;if(stat(part_path,&st)==0&&st.st_size>0)existing=(uint64_t)st.st_size;}
- if(expected_size&&existing>expected_size){if(unlink(part_path)!=0)return -3;existing=0;}
- if(existing==expected_size&&expected_size&&verify_file(part_path,expected_size,expected_sha256)==0){if(rename(part_path,final_path)==0)return 0;return -3;}
- tpl=sceHttpCreateTemplate(g_http_ctx,WB_HTTP_AGENT,ORBIS_HTTP_VERSION_1_1,1);if(tpl<0)goto done;
- sceHttpSetAutoRedirect(tpl, true);
- conn=sceHttpCreateConnectionWithURL(tpl,url,1);if(conn<0)goto done;req=sceHttpCreateRequestWithURL(conn,ORBIS_METHOD_GET,url,0);if(req<0)goto done;
- if(existing){snprintf(range,sizeof(range),"bytes=%llu-",(unsigned long long)existing);if(sceHttpAddRequestHeader(req,"Range",range,0)<0)goto done;}
+ if(stat(part_path,&st)==0&&st.st_size>0)existing=(uint64_t)st.st_size;
+ if(expected_size&&existing>expected_size){
+    if(unlink(part_path)!=0)return -3;
+    existing=0;
+ }
+ if(existing==expected_size&&expected_size&&verify_file(part_path,expected_size,expected_sha256)==0){
+    if(rename(part_path,final_path)==0)return 0;
+    return -3;
+ }
+ if(download_cancelled())return -5;
+ if(http_initialize()!=0)return -2;
+ buffer=(uint8_t*)malloc(WB_DOWNLOAD_CHUNK);
+ if(!buffer)return -6;
+
+ tpl=sceHttpCreateTemplate(g_http_ctx,WB_HTTP_AGENT,ORBIS_HTTP_VERSION_1_1,1);
+ if(tpl<0)goto done;
+ if(sceHttpSetAutoRedirect(tpl,true)<0)goto done;
+ conn=sceHttpCreateConnectionWithURL(tpl,url,1);
+ if(conn<0)goto done;
+ req=sceHttpCreateRequestWithURL(conn,ORBIS_METHOD_GET,url,0);
+ if(req<0)goto done;
+ if(existing){
+    snprintf(range,sizeof(range),"bytes=%llu-",(unsigned long long)existing);
+    if(sceHttpAddRequestHeader(req,"Range",range,0)<0)goto done;
+ }
  if(sceHttpSendRequest(req,NULL,0)<0||sceHttpGetStatusCode(req,&status)<0)goto done;
  if(download_cancelled()){result=-5;goto done;}
- if(existing&&status==206)append=1;else if(status==200){existing=0;append=0;}else goto done;
- if(sceHttpGetResponseContentLength(req,&len_type,&content_length)==0&&len_type==ORBIS_HTTP_CONTENTLEN_EXIST)total=(uint64_t)content_length+(append?existing:0);
+ if(existing&&status==206)append=1;
+ else if(status==200){existing=0;append=0;}
+ else goto done;
+ if(sceHttpGetResponseContentLength(req,&len_type,&content_length)==0&&
+    len_type==ORBIS_HTTP_CONTENTLEN_EXIST)
+    total=(uint64_t)content_length+(append?existing:0);
  if(expected_size&&total&&total!=expected_size)goto done;
- fp=fopen(part_path,append?"ab":"wb");if(!fp)goto done;received=existing;
- for(;;){int n;if(download_cancelled()){result=-5;goto done;}n=sceHttpReadData(req,buffer,WB_DOWNLOAD_CHUNK);if(n<0)goto done;if(n==0)break;if(fwrite(buffer,1,(size_t)n,fp)!=(size_t)n)goto done;received+=(uint64_t)n;if(expected_size&&received>expected_size)goto done;if(progress)progress(received,expected_size?expected_size:total,user);}
- if(fflush(fp)!=0||fsync(fileno(fp))!=0)goto done;if(fclose(fp)!=0){fp=NULL;goto done;}fp=NULL;
- if(expected_size&&received!=expected_size)goto done;if(verify_file(part_path,expected_size,expected_sha256)!=0)goto done;
- if(rename(part_path,final_path)!=0)goto done;result=0;
-done:if(fp)fclose(fp);close_request(req,conn,tpl);free(buffer);return result;
+ fp=fopen(part_path,append?"ab":"wb");
+ if(!fp)goto done;
+ received=existing;
+ for(;;){
+    int n;
+    if(download_cancelled()){result=-5;goto done;}
+    n=sceHttpReadData(req,buffer,WB_DOWNLOAD_CHUNK);
+    if(n<0)goto done;
+    if(n==0)break;
+    if(fwrite(buffer,1,(size_t)n,fp)!=(size_t)n)goto done;
+    received+=(uint64_t)n;
+    if(expected_size&&received>expected_size)goto done;
+    if(progress)progress(received,expected_size?expected_size:total,user);
+ }
+ if(fflush(fp)!=0||fsync(fileno(fp))!=0)goto done;
+ if(fclose(fp)!=0){fp=NULL;goto done;}
+ fp=NULL;
+ if(expected_size&&received!=expected_size)goto done;
+ if(verify_file(part_path,expected_size,expected_sha256)!=0)goto done;
+ if(rename(part_path,final_path)!=0)goto done;
+ result=0;
+done:
+ if(fp)fclose(fp);
+ close_request(req,conn,tpl);
+ free(buffer);
+ return result;
 }
 int wb_model_download_catalog(const char*model_id,WbModelDownloadProgress progress,void*user){const WbModelCatalogEntry*m=wb_model_catalog_find(model_id);if(!m)return -10;return wb_model_download_https_verified(m->download_url,m->filename,m->approximate_file_bytes,m->sha256,progress,user);}
 int wb_model_verify_catalog_file(const char*model_id){const WbModelCatalogEntry*m=wb_model_catalog_find(model_id);char path[256];if(!m)return -10;if(snprintf(path,sizeof(path),"%s/%s",WB_MODEL_DIR,m->filename)>=(int)sizeof(path))return -3;return verify_file(path,m->approximate_file_bytes,m->sha256);}
