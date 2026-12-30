@@ -574,9 +574,11 @@ int wb_agent_parse_messages(const char *json, WbAgentChatMessage *messages,
                 !object_get(&items, call, "function", &fn) || fn.type != 'o' ||
                 !object_get(&items, fn, "name", &name) ||
                 !copy_string(&items, name, tool_name, sizeof(tool_name), 0)) return 0;
-            if (snprintf(messages[count].content, sizeof(messages[count].content),
-                         "[assistant requested workspace tool: %s]", tool_name) >=
-                (int)sizeof(messages[count].content)) return 0;
+            {
+                int written = snprintf(messages[count].content, sizeof(messages[count].content),
+                                       "[assistant requested workspace tool: %s]", tool_name);
+                if (written < 0 || (size_t)written >= sizeof(messages[count].content)) return 0;
+            }
         } else return 0;
         if (strcmp(role_text, "system") && strcmp(role_text, "user") &&
             strcmp(role_text, "assistant") && strcmp(role_text, "tool")) return 0;
