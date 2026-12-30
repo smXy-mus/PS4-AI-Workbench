@@ -6,13 +6,13 @@
 #include "proposals.h"
 
 #define WB_AGENT_MAX_TOOL_CALLS 1
-#define WB_AGENT_CONTENT_MAX 4096
+#define WB_AGENT_CONTENT_MAX 16384
 #define WB_AGENT_TOOL_ID_MAX 64
 #define WB_AGENT_TOOL_NAME_MAX 128
 #define WB_AGENT_ARGUMENTS_MAX 65536
 #define WB_AGENT_RESPONSE_MAX (1024u * 1024u)
 #define WB_AGENT_TOOL_RESULT_MAX 131072u
-#define WB_AGENT_CHAT_MESSAGE_MAX 16u
+#define WB_AGENT_CHAT_MESSAGE_MAX 24u
 
 typedef struct {
     char id[WB_AGENT_TOOL_ID_MAX];
@@ -49,6 +49,13 @@ int wb_agent_wrap_local_reply(const char *json, size_t length,
                               char *completion_json, size_t capacity);
 /* Parse a bounded OpenAI-style messages array for the local GGUF backend.
  * Only system/user/assistant/tool roles with string content are accepted. */
+/* Extract and validate the messages/tools/max_tokens fields from a bounded
+ * OpenAI-style request. JSON arrays are copied verbatim into caller buffers. */
+int wb_agent_parse_request(const char *request_json,
+                           char *messages_json, size_t messages_capacity,
+                           char *tools_json, size_t tools_capacity,
+                           unsigned *max_tokens);
+
 int wb_agent_parse_messages(const char *json, WbAgentChatMessage *messages,
                             size_t capacity, size_t *message_count);
 
