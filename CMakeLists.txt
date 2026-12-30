@@ -11,6 +11,40 @@ add_library(workbench_core
  src/ai/workbench_tools.c src/ai/workbench_agent_protocol.c src/ai/workbench_agent_session.c
  src/ai/workbench_local_sink.c src/ai/workbench_model_backend.c src/ai/workbench_model_catalog.c src/ai/workbench_sha256.c)
 target_include_directories(workbench_core PUBLIC src src/workspace src/ai)
+
+# Optional pinned llama.cpp GGUF runtime. Set LLAMA_CPP_SOURCE_DIR to a
+# checkout of ggml-org/llama.cpp at the revision documented in the spike.
+set(LLAMA_CPP_SOURCE_DIR "" CACHE PATH "Path to pinned llama.cpp source")
+if(LLAMA_CPP_SOURCE_DIR)
+ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+ set(GGML_STATIC ON CACHE BOOL "" FORCE)
+ set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+ set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+ set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+ set(GGML_CUDA OFF CACHE BOOL "" FORCE)
+ set(GGML_HIP OFF CACHE BOOL "" FORCE)
+ set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
+ set(GGML_METAL OFF CACHE BOOL "" FORCE)
+ set(GGML_SYCL OFF CACHE BOOL "" FORCE)
+ set(LLAMA_BUILD_COMMON OFF CACHE BOOL "" FORCE)
+ set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+ set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+ set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+ set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+ set(LLAMA_BUILD_APP OFF CACHE BOOL "" FORCE)
+ set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
+ set(LLAMA_SUBPROCESS OFF CACHE BOOL "" FORCE)
+ add_subdirectory(${LLAMA_CPP_SOURCE_DIR} ${CMAKE_BINARY_DIR}/llama.cpp EXCLUDE_FROM_ALL)
+ add_library(workbench_llama_backend STATIC src/ai/workbench_llama_backend.cpp)
+ target_include_directories(workbench_llama_backend PRIVATE
+  ${LLAMA_CPP_SOURCE_DIR}/include
+  ${LLAMA_CPP_SOURCE_DIR}/ggml/include
+  src/ai)
+ target_compile_features(workbench_llama_backend PUBLIC cxx_std_17)
+ target_link_libraries(workbench_llama_backend PUBLIC workbench_core PRIVATE llama)
+ target_compile_definitions(workbench_llama_backend PRIVATE
+  WB_LLAMA_CPP_PIN="7bbd213072979b31829186d401fdfd8bd917e655")
+endif()
 include(CTest)
 if(BUILD_TESTING)
  add_executable(workspace_tests tests/workspace_tests.cpp)
