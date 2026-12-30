@@ -17,7 +17,7 @@ From the repository root:
 bash scripts/build_beta_pkg.sh
 ```
 
-The script verifies the pinned upstream revision, stages the Workbench overlay, builds Garlic's **27B test-title** package, checks that the expected PKG exists, and prints its SHA-256 digest.
+The script verifies the pinned upstream revision, stages the Workbench overlay, builds Garlic's **27B test-title** package, checks that the expected PKG exists, and prints its SHA-256 digest. CI also runs the bridge-contract checks and portable host test suite before/alongside the target build.
 
 Expected output:
 
@@ -29,4 +29,4 @@ The package does not contain the 27B weights. They remain external and must be i
 
 ## Important limits
 
-A successful PKG build is only the first beta gate. It does not prove that the package launches on firmware 14.05, that the 27B model fits the available memory, or that keyboard/mouse and live agent workflows work on the console. Record the console model, firmware, model files, startup log, and test results before calling the build beta-ready.
+A successful PKG build is only the first beta gate. It does not prove that the package launches on firmware 14.05, that the 27B model fits the available memory, or that keyboard/mouse and live agent workflows work on the console. Firmware 14.05 remains unverified; upstream's published compatibility list currently names releases through 14.02. Record the console model, firmware, model files, startup log, and test results before calling the build beta-ready.
