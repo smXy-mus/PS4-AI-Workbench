@@ -16,11 +16,24 @@ permissions:
 
 jobs:
   build-ps4-pkg:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: Checkout Workbench
         uses: actions/checkout@v4
+      - name: Checkout pinned llama.cpp
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: 7bbd213072979b31829186d401fdfd8bd917e655
+          path: vendor/llama.cpp
+          submodules: recursive
+      - name: Install GGUF cross-build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake clang-18 lld-18 llvm-18
+          clang-18 --version
+          clang++-18 --version
       - name: Bootstrap pinned Garlic and apply Workbench
         run: bash scripts/bootstrap_garlic.sh
       - name: Install host dependencies
