@@ -1,92 +1,64 @@
 # GGUF backend implementation notes
 
-## Current implementation slice
+## Current implementation
 
-The file src/ai/workbench_llama_backend.cpp implements the WbModelBackendOps contract using the pinned llama.cpp C API. It is deliberately separate from Garlic's native runtime.
+`src/ai/workbench_llama_backend.cpp` implements the `WbModelBackendOps` contract with the pinned llama.cpp C API (`7bbd213072979b31829186d401fdfd8bd917e655`). The runtime is CPU-only and loads only local GGUF files.
 
-The implementation currently provides:
+Implemented pieces:
 
-- Local-file-only loading; the first four bytes must be GGUF.
-- A preflight admission estimate before allocating model tensors.
-- CPU-only model loading (n_gpu_layers = 0).
-- A 2,048-token context and four inference threads by default.
-- Model-provided chat-template lookup and formatting through llama_chat_apply_template.
-- Tokenization, bounded prompt validation, chunked prompt evaluation, greedy token sampling, and token-to-piece decoding.
-- A worker thread for generation, a bounded 128 KiB output queue, non-blocking polling, cancellation through llama_set_abort_callback, and deterministic unload/join.
-- Model metadata reporting and an estimated model + KV-cache + runtime memory figure.
+- GGUF header validation and conservative memory preflight.
+- Model loading on a worker thread after the Model Manager verifies the cached file size and SHA-256.
+- Runtime context selection: Qwen general model uses 2,048 tokens; DeepSeek coding model uses 1,024 tokens. Thread count remains four.
+- Embedded chat-template formatting, tokenization, batched prompt evaluation, greedy sampling, bounded output polling, cancellation, and unload/join.
+- Model Manager downloads the selected catalog model into `/data/ai-workbench/models/`; weights are not embedded in the PKG.
+- The app routes GGUF turns through the existing bounded `WbAgentSession` loop.
 
-The backend advertises chat and cancellation only. It rejects non-empty tool definitions for now. It does not download models and does not modify workspace files.
+## Local tool-call adapter
+
+The pinned llama.cpp C chat-template API does not expose the same native tool-call interface used by the Garlic OpenAI-compatible bridge. The Workbench therefore uses a strict local JSON envelope:
+
+- Normal answer: `{"answer":"..."}`
+- One tool call: `{"tool_call":{"name":"...","arguments":{...}}}`
+
+`wb_agent_parse_local_reply()` validates this envelope and converts it into the existing `WbAgentReply` representation. `WbAgentSession` then dispatches the call through the allowlisted Workspace tools and appends the result for the next inference round.
+
+Safety and resource bounds:
+
+- One tool call per model response; at most eight agent rounds.
+- Tool dispatch runs synchronously on the Workbench/main thread, not on the llama generation worker.
+- File reads are requested with a 2,048-byte limit; search requests are limited to five matches and listings to twenty entries.
+- Tool result output is capped at 16 KiB. Oversized results fail closed rather than being silently truncated.
+- File modifications create reviewable proposals only. They are not applied automatically.
+- Workspace contents are treated as untrusted data.
+- Square-button cancellation is polled during GGUF generation and joins the inference worker before returning.
+
+This is an application-level JSON contract, not native llama.cpp tool calling. If a model emits Markdown, malformed JSON, multiple tool calls, or an invalid tool name, parsing or allowlist validation fails and no tool is executed. Actual Qwen/DeepSeek compliance with this format still needs a real-model test.
 
 ## Memory admission
 
-The current conservative preflight rule is:
+The conservative preflight rule is:
 
-file_size + 512 MiB runtime reserve + (context_tokens × 512 KiB)
+`file_size + 512 MiB runtime reserve + (context_tokens × 512 KiB)`
 
-with a default 5 GiB admission budget. After model loading, the backend estimates KV-cache size from the model's layer/head dimensions and checks the estimate plus a 512 MiB reserve before allocating the context.
+The default admission budget is 5 GiB. After model loading, the backend estimates KV-cache size from model layer/head dimensions and checks the estimate plus the 512 MiB reserve before allocating the context.
 
-This is a guardrail, not a measured PS4 memory guarantee. The default 2K context is intentional. The Qwen 4B artifact is the first candidate for a console test. DeepSeek Coder 6.7B may be rejected by the default budget because its estimated KV cache is substantially larger. Do not raise the budget until actual free-memory and stability measurements exist.
+This is a guardrail, not a measured PS4 memory guarantee. It does not replace peak-RSS, fragmentation, stability, or repeated-load measurements on the target console. Do not raise the budget without device measurements.
 
-## Build
+## Build and verification
 
-Host configure example:
+- `scripts/build_llama_host.sh` and the host proof workflow build the pinned CPU runtime on Linux.
+- `scripts/build_llama_ps4.sh` cross-compiles the backend and its static llama.cpp/ggml dependencies for the OpenOrbis sysroot.
+- The PS4 package workflow links those archives into the Garlic test-title ELF, creates the PKG, then produces a ZIP with documentation and `SHA256SUMS`.
+- OpenOrbis `PkgTool.Core` on Ubuntu 24.04 requires the `libssl1.1` compatibility runtime installed by the package workflow.
 
-```sh
-cmake -S . -B build/workbench-llama \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DBUILD_TESTING=OFF \
-  -DLLAMA_CPP_SOURCE_DIR="$PWD/vendor/llama.cpp"
+A successful host build, cross-build, or PKG build does not prove that a real GGUF loads or generates on PS4. No physical-console launch or inference test has been completed. Firmware 14.05 compatibility, model memory, token speed, mouse/keyboard behaviour, and cancellation under real inference remain unverified.
 
-cmake --build build/workbench-llama --target workbench_llama_backend --parallel 2
-```
+## Current limitations
 
-The source revision must be ggml-org/llama.cpp@7bbd213072979b31829186d401fdfd8bd917e655. The host workflow now configures this target and attempts to compile it. A green result is required before treating the source as build-verified.
+- No real Qwen or DeepSeek GGUF has yet been loaded by this backend in CI or on the console.
+- No measured PS4 peak memory, tokens/sec, thermal, or long-run stability data.
+- The active GGUF model cannot yet be switched without restarting the app.
+- Tool calling depends on the model following the strict JSON envelope; it is not a native function-calling decoder.
+- File reads and tool results are deliberately small to fit the current context and memory budget.
+- A generated PKG is a separate test-title package, not proof of beta readiness.
 
-## Known gaps
-
-- No PS4/OpenOrbis cross-build or final-link integration yet.
-- No real GGUF has been loaded by this backend in CI.
-- No PS4 load, generation, cancellation, memory, or stability measurements.
-- The Model Manager does not yet pass the selected model path to this backend.
-- The chat UI still uses Garlic's in-process resident-model adapter.
-- Tool definitions and tool-call message history are not yet supported by this backend.
-- Model loading is synchronous; the UI must later run it through a safe loading state without freezing input.
-- Context/thread/memory options are currently fixed defaults; runtime options are not parsed yet.
-
-Do not describe Qwen or DeepSeek as active models until the selected GGUF is loaded by this backend and the console test gates pass.
-
-
-## PS4 link smoke artifact
-
-The PS4 cross-build now builds both `workbench_llama_backend` and the
-`workbench_llama_backend_smoke` executable. The latter forces the PS4 linker
-to resolve the backend's C++ runtime and the llama.cpp/ggml static-library
-dependency chain; the workflow publishes it alongside the archives.
-
-This is a link-level smoke check only. The executable is not the Garlic
-application, is not a signed PS4 PKG, and does not load a real GGUF model.
-A console launch and real-model inference test are still required before
-calling the GGUF runtime integrated or usable.
-
-
-## Model Manager activation path
-
-The Workbench UI now owns one GGUF backend instance. In Model Manager, Cross
-downloads the selected catalog entry and verifies its SHA-256; R1 loads that
-verified file from `/data/ai-workbench/models/` on a worker thread. Once
-loading succeeds, new Workbench chat tasks use llama.cpp CPU inference rather
-than Garlic's proprietary model. The application boots directly into Workbench
-and no longer requires legacy Garlic model weights or its tokenizer to reach
-Model Manager.
-
-The initial PS4 memory presets are 2048 context tokens for the smaller Qwen
-general model and 1024 for the larger DeepSeek coding model. The smaller
-DeepSeek context is intentional: the backend's preflight estimate includes
-model bytes, a runtime reserve, and a per-token KV-cache reserve under a
-5-GiB admission budget. The active model cannot yet be switched without
-restarting the application.
-
-This is a first GGUF chat path, not yet full workspace-agent parity: GGUF
-tool-call dispatch is not implemented, so file read/edit proposals are not
-available in the GGUF-first build yet. Console inference, cancellation, and
-memory behaviour still require real-device tests.
