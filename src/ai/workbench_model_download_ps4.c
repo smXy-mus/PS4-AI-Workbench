@@ -74,7 +74,7 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  tpl=sceHttpCreateTemplate(g_http_ctx,WB_HTTP_AGENT,ORBIS_HTTP_VERSION_1_1,1);
  if(tpl<0)goto done;
  /* Orbis SDK declares this setter as void. */
- sceHttpSetAutoRedirect(tpl,true);
+ sceHttpSetAutoRedirect(tpl, true);
  conn=sceHttpCreateConnectionWithURL(tpl,url,1);if(conn<0)goto done;
  req=sceHttpCreateRequestWithURL(conn,ORBIS_METHOD_GET,url,0);if(req<0)goto done;
  if(existing){snprintf(range,sizeof(range),"bytes=%llu-",(unsigned long long)existing);if(sceHttpAddRequestHeader(req,"Range",range,0)<0)goto done;}
