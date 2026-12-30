@@ -34,11 +34,11 @@ done
 mkdir -p "$WRAPPERS"
 cat > "$WRAPPERS/ps4-cc" <<EOF
 #!/usr/bin/env sh
-exec "$CC" --target=x86_64-pc-freebsd12-elf -O2 -fPIC -funwind-tables -fno-stack-protector -fshort-wchar -isysroot "$OO" -isystem "$OO/include" "\$@"
+exec "$CC" --target=x86_64-pc-freebsd12-elf -O2 -fPIC -funwind-tables -fno-stack-protector -fshort-wchar -D_GNU_SOURCE -isysroot "$OO" -isystem "$OO/include" "\$@"
 EOF
 cat > "$WRAPPERS/ps4-cxx" <<EOF
 #!/usr/bin/env sh
-exec "$CXX" --target=x86_64-pc-freebsd12-elf -O2 -fPIC -funwind-tables -fno-stack-protector -fshort-wchar -nostdinc++ -isysroot "$OO" -isystem "$OO/include/c++/v1" -isystem "$OO/include" "\$@"
+exec "$CXX" --target=x86_64-pc-freebsd12-elf -O2 -fPIC -funwind-tables -fno-stack-protector -fshort-wchar -D_GNU_SOURCE -nostdinc++ -isysroot "$OO" -isystem "$OO/include/c++/v1" -isystem "$OO/include" "\$@"
 EOF
 cat > "$WRAPPERS/ps4-ar" <<EOF
 #!/usr/bin/env sh
