@@ -130,6 +130,12 @@ downloader = (ROOT / "src" / "ai" / "workbench_model_download_ps4.c").read_text(
 assert "#include <stdbool.h>" in downloader
 assert "sceHttpSetAutoRedirect(tpl, false)" in downloader
 assert "sceHttpGetAllResponseHeaders(req,&raw,&raw_size)" in downloader
+assert "static char g_last_http_host[256];" in downloader
+assert "wb_model_download_last_host(void)" in downloader
+assert "snprintf(g_last_http_host,sizeof(g_last_http_host),\"%s\",host_a)" in downloader
+assert "state == 2 && result <= -260000000" in ui
+assert "wb_model_download_last_host()" in ui
+assert "load_state == 3 && state != 2" in ui
 assert 'strncmp(out,"https://",8)==0' in downloader
 assert "if(++redirects>8)" in downloader
 assert 'fprintf(stderr,"[WB-DL] redirect %d: %s -> %s\\n"' in downloader
