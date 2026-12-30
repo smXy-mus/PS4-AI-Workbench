@@ -419,7 +419,7 @@ static void wb_run_local_agent_task(const char *task) {
      * llama.cpp backend instead of Garlic's built-in proprietary model. */
     if (wb_app_model_ready()) {
         char gguf_answer[WB_AGENT_CONTENT_MAX] = {0};
-        int ok = wb_app_model_complete(task, gguf_answer, sizeof(gguf_answer));
+        int ok = wb_app_model_complete(task, gguf_answer, sizeof(gguf_answer), wb_local_agent_cancelled, NULL);
         if (!ok) {
             snprintf(gguf_answer, sizeof(gguf_answer),
                      "GGUF inference failed or returned no text. Check model/context memory and try again.");
