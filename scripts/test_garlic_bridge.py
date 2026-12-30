@@ -128,7 +128,7 @@ assert "workbench_llama_backend.h" in overlay and "workbench_model_backend.c" in
 # Keep the PS4 HTTP downloader aligned with the OpenOrbis header contract.
 downloader = (ROOT / "src" / "ai" / "workbench_model_download_ps4.c").read_text(encoding="utf-8")
 assert "#include <stdbool.h>" in downloader
-assert "sceHttpSetAutoRedirect(tpl, true);" in downloader
+assert "sceHttpSetAutoRedirect(tpl, true)" in downloader
 assert "sceHttpSetAutoRedirect(tpl,1)<0" not in downloader
 assert 'memcmp(magic,"GGUF",4)!=0' in downloader
 assert "wb_sha256_final(&c,digest)" in downloader
