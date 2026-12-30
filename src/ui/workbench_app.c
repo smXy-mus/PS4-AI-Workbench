@@ -4,6 +4,10 @@
 #include "proposals.h"
 #include "ui.h"
 #include "workbench_input_ps4.h"
+#include "workbench_model_catalog.h"
+#include "workbench_model_download_ps4.h"
+
+#include <pthread.h>
 
 #include <ctype.h>
 #include <fcntl.h>
@@ -59,6 +63,77 @@ static unsigned last_mouse_click_frame;
 static int last_mouse_click_row = -1;
 static const char *toast;
 static char pending_task[2048];
+
+static int model_manager_open;
+static int model_selected;
+static pthread_t model_download_thread;
+static pthread_mutex_t model_download_lock = PTHREAD_MUTEX_INITIALIZER;
+static int model_download_state; /* 0 idle, 1 running, 2 finished */
+static int model_download_result;
+static uint64_t model_download_received;
+static uint64_t model_download_total;
+static char model_download_id[WB_MODEL_ID_MAX];
+static char model_download_status[160];
+
+static void model_download_progress(uint64_t received, uint64_t total, void *unused) {
+    (void)unused;
+    pthread_mutex_lock(&model_download_lock);
+    model_download_received = received;
+    model_download_total = total;
+    pthread_mutex_unlock(&model_download_lock);
+}
+
+static void *model_download_worker(void *unused) {
+    int result;
+    (void)unused;
+    result = wb_model_download_catalog(model_download_id, model_download_progress, NULL);
+    pthread_mutex_lock(&model_download_lock);
+    model_download_result = result;
+    model_download_state = 2;
+    pthread_mutex_unlock(&model_download_lock);
+    return NULL;
+}
+
+static void model_download_start(void) {
+    const WbModelCatalogEntry *model = wb_model_catalog_get((size_t)model_selected);
+    if (!model) { toast = "Unknown model"; return; }
+    pthread_mutex_lock(&model_download_lock);
+    if (model_download_state == 1) {
+        pthread_mutex_unlock(&model_download_lock);
+        toast = "A model download is already running";
+        return;
+    }
+    snprintf(model_download_id, sizeof(model_download_id), "%s", model->id);
+    model_download_received = 0;
+    model_download_total = model->approximate_file_bytes;
+    model_download_result = -999;
+    model_download_state = 1;
+    snprintf(model_download_status, sizeof(model_download_status), "Starting %s", model->display_name);
+    pthread_mutex_unlock(&model_download_lock);
+    if (pthread_create(&model_download_thread, NULL, model_download_worker, NULL) != 0) {
+        pthread_mutex_lock(&model_download_lock);
+        model_download_state = 0;
+        pthread_mutex_unlock(&model_download_lock);
+        toast = "Could not start download worker";
+        return;
+    }
+    toast = "Download started in background";
+}
+
+static void model_download_collect(void) {
+    int state, result;
+    pthread_mutex_lock(&model_download_lock);
+    state = model_download_state;
+    result = model_download_result;
+    pthread_mutex_unlock(&model_download_lock);
+    if (state == 2) {
+        (void)pthread_join(model_download_thread, NULL);
+        pthread_mutex_lock(&model_download_lock);
+        model_download_state = result == 0 ? 0 : 0;
+        pthread_mutex_unlock(&model_download_lock);
+        toast = result == 0 ? "Model downloaded and SHA-256 verified" : "Download failed; partial file retained for retry";
+    }
+}
 
 int wb_ui_settings_row_at(int px, int py, int n);
 
@@ -547,8 +622,16 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
                 }
             }
         }
+        if (model_manager_open && (mouse.pressed & 1u)) {
+            int row = wb_ui_settings_row_at(mouse_x, mouse_y, 2);
+            if (row >= 0 && row < 2) {
+                if (model_selected == row && last_mouse_click_row == -30 - row && mouse_frame - last_mouse_click_frame <= 25)
+                    model_download_start();
+                else { model_selected = row; last_mouse_click_row = -30 - row; last_mouse_click_frame = mouse_frame; }
+            }
+        }
         if (assistant_home && (mouse.pressed & 1u)) {
-            int row = wb_ui_settings_row_at(mouse_x, mouse_y, 3);
+            int row = wb_ui_settings_row_at(mouse_x, mouse_y, 4);
             if (row == 0 && keyboard) {
                 char task[sizeof(pending_task)] = {0};
                 if (keyboard(task, (int)sizeof(task) - 1, 0) && task[0]) {
@@ -559,6 +642,10 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
             } else if (row == 1 && open_workspace()) {
                 assistant_home = 0;
                 toast = "Workspace opened · Ctrl+E returns to assistant";
+            } else if (row == 2) {
+                model_manager_open = 1;
+                model_selected = 0;
+                toast = "Choose Qwen or DeepSeek and press Cross";
             }
         }
         if (!mouse_was_preview && !mouse_was_review && !assistant_home && (mouse.pressed & 1u)) {
@@ -605,6 +692,21 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         if (pressed & WB_INPUT_CROSS) { review_apply(); return; }
         if (pressed & 0x00000040u) { review_discard(); return; }
         if (pressed & 0x00000004u) { active = 0; in_review = 0; return; }
+        return;
+    }
+    if (pressed & WB_INPUT_CTRL_M) {
+        model_manager_open = !model_manager_open;
+        assistant_home = model_manager_open ? 0 : 1;
+        toast = model_manager_open ? "Model manager · select a model and press Cross" : "Assistant home";
+        return;
+    }
+    if (model_manager_open) {
+        model_download_collect();
+        if (pressed & (WB_INPUT_CIRCLE | WB_INPUT_LEFT)) { model_manager_open = 0; assistant_home = 1; return; }
+        if (pressed & WB_INPUT_UP) { if (model_selected > 0) --model_selected; return; }
+        if (pressed & WB_INPUT_DOWN) { if (model_selected < 1) ++model_selected; return; }
+        if (pressed & WB_INPUT_CROSS) { model_download_start(); return; }
+        if (pressed & 0x00000004u) { active = 0; return; }
         return;
     }
     if (pressed & WB_INPUT_CTRL_E) {
@@ -656,13 +758,33 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
 
 void wb_app_draw(void) {
     if (!active) return;
+    if (model_manager_open && !in_review && !in_preview) {
+        const WbModelCatalogEntry *q = wb_model_catalog_get(0);
+        const WbModelCatalogEntry *d = wb_model_catalog_get(1);
+        uint64_t received, total;
+        int state, result;
+        char detail[512];
+        pthread_mutex_lock(&model_download_lock);
+        received = model_download_received; total = model_download_total;
+        state = model_download_state; result = model_download_result;
+        pthread_mutex_unlock(&model_download_lock);
+        if (state == 1 && total) snprintf(detail, sizeof(detail), "Downloading %s\n%llu / %llu bytes · %llu%%\n\nKeep the console powered on. Download runs in the background.", model_download_id, (unsigned long long)received, (unsigned long long)total, (unsigned long long)((received * 100u) / total));
+        else if (state == 2) snprintf(detail, sizeof(detail), "%s\nResult code: %d\n\nVerified files are stored under /data/ai-workbench/models/. Downloads are not yet connected to a GGUF inference runtime.", result == 0 ? "Download verified successfully." : "Download failed; a partial file may be resumed.", result);
+        else snprintf(detail, sizeof(detail), "Qwen: 2.50 GB · general assistant and coding\nDeepSeek Coder: 4.08 GB · coding specialist\n\nSelect a model and press Cross to download. HTTPS + SHA-256 verification. Only one download at a time.");
+        SetRow rows[2] = {{q->display_name, "Q4_K_M · 2.50 GB · general + coding", NULL, SR_ACTION, 0},
+                          {d->display_name, "Q4_K_M · 4.08 GB · coding", NULL, SR_ACTION, 0}};
+        draw_settings_page("Model Manager", "Pinned offline model downloads · Circle back", rows, 2, model_selected, detail, toast, toast ? 1.0f : 0.0f);
+        draw_mouse_cursor();
+        return;
+    }
     if (assistant_home && !in_review && !in_preview) {
-        SetRow rows[3] = {
+        SetRow rows[4] = {
             {"New conversation", "Ctrl+Enter · ask the local model", NULL, SR_ACTION, 0},
             {"Open workspace", "Ctrl+E · browse files and staged changes", NULL, SR_PAGE, 0},
-            {"Local mode", "No cloud API · no network required", NULL, SR_INFO, 0}
+            {"Model manager", "Ctrl+M · download Qwen / DeepSeek", NULL, SR_PAGE, 0},
+            {"Local mode", "No cloud API · inference stays on console", NULL, SR_INFO, 0}
         };
-        draw_settings_page("PS4 AI Workbench", "Offline assistant", rows, 3, 0,
+        draw_settings_page("PS4 AI Workbench", "Offline assistant", rows, 4, 0,
             chat_log[0] ? chat_log : "Ready. Ask general questions, explain code, draft text, reason through problems, or switch to the workspace for local file tools.",
             toast, toast ? 1.0f : 0.0f);
         draw_mouse_cursor();
