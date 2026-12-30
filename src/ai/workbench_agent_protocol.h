@@ -12,12 +12,18 @@
 #define WB_AGENT_ARGUMENTS_MAX 65536
 #define WB_AGENT_RESPONSE_MAX (1024u * 1024u)
 #define WB_AGENT_TOOL_RESULT_MAX 131072u
+#define WB_AGENT_CHAT_MESSAGE_MAX 16u
 
 typedef struct {
     char id[WB_AGENT_TOOL_ID_MAX];
     char name[WB_AGENT_TOOL_NAME_MAX];
     char arguments[WB_AGENT_ARGUMENTS_MAX];
 } WbAgentToolCall;
+
+typedef struct {
+    char role[16];
+    char content[WB_AGENT_CONTENT_MAX];
+} WbAgentChatMessage;
 
 typedef struct {
     char content[WB_AGENT_CONTENT_MAX];
@@ -31,6 +37,10 @@ typedef struct {
  * Returns 1 for a structurally valid completion, 0 for malformed/oversized data.
  */
 int wb_agent_parse_completion(const char *json, size_t length, WbAgentReply *reply);
+/* Parse a bounded OpenAI-style messages array for the local GGUF backend.
+ * Only system/user/assistant/tool roles with string content are accepted. */
+int wb_agent_parse_messages(const char *json, WbAgentChatMessage *messages,
+                            size_t capacity, size_t *message_count);
 
 /* Build the assistant tool_calls message and matching role=tool result message.
  * Both return 1 on success and 0 if the destination is too small.
