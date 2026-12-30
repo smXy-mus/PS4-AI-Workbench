@@ -35,13 +35,14 @@ if(LLAMA_CPP_SOURCE_DIR)
  set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
  set(LLAMA_SUBPROCESS OFF CACHE BOOL "" FORCE)
  add_subdirectory(${LLAMA_CPP_SOURCE_DIR} ${CMAKE_BINARY_DIR}/llama.cpp EXCLUDE_FROM_ALL)
+ find_package(Threads REQUIRED)
  add_library(workbench_llama_backend STATIC src/ai/workbench_llama_backend.cpp)
  target_include_directories(workbench_llama_backend PRIVATE
   ${LLAMA_CPP_SOURCE_DIR}/include
   ${LLAMA_CPP_SOURCE_DIR}/ggml/include
   src/ai)
  target_compile_features(workbench_llama_backend PUBLIC cxx_std_17)
- target_link_libraries(workbench_llama_backend PUBLIC workbench_core PRIVATE llama)
+ target_link_libraries(workbench_llama_backend PUBLIC workbench_core PRIVATE llama Threads::Threads)
  target_compile_definitions(workbench_llama_backend PRIVATE
   WB_LLAMA_CPP_PIN="7bbd213072979b31829186d401fdfd8bd917e655")
 endif()
