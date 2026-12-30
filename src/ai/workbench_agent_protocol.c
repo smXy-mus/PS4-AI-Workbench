@@ -561,8 +561,11 @@ int wb_agent_parse_messages(const char *json, WbAgentChatMessage *messages,
         } else if (!strcmp(role_text, "assistant") && content.type == 'p' &&
                    content.end - content.start == 4 &&
                    !memcmp(items.p + content.start, "null", 4)) {
+            Value calls;
             /* Tool-call assistant messages have null content; retain a short
              * assistant marker because llama's chat ABI has no tool_calls field. */
+            if (!object_get(&items, item, "tool_calls", &calls) || calls.type != 'a' ||
+                array_empty(&items, calls) || array_has_second(&items, calls)) return 0;
             snprintf(messages[count].content, sizeof(messages[count].content),
                      "%s", "[assistant requested a workspace tool]");
         } else return 0;
