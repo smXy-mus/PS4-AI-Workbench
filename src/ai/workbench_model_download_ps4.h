@@ -10,6 +10,7 @@ int wb_model_download_https_verified(const char *url,const char *filename,uint64
 int wb_model_download_catalog(const char *model_id,WbModelDownloadProgress progress,void *user);
 /* Cooperative cancellation; the current partial file is retained for resume. */
 void wb_model_download_cancel(void);
+void wb_model_download_clear_cancel(void);
 #ifdef __cplusplus
 }
 #endif
