@@ -429,7 +429,7 @@ static void model_download_collect(void) {
             toast = model_download_toast;
         } else if (result <= -260000000 && result > -280000000) {
             snprintf(model_download_toast, sizeof(model_download_toast),
-                     "HTTPS send failed · last errno 0x%08X · details on screen",
+                     "HTTPS transport failed · curl code %d · details on screen",
                      (unsigned)wb_model_download_last_errno());
             toast = model_download_toast;
         } else if (result <= -250000000 && result > -260000000) {
@@ -1135,8 +1135,8 @@ void wb_app_draw(void) {
         else if (state == 2 && result == -7) snprintf(detail, sizeof(detail), "HTTPS trust setup failed: /app0/assets/cacert.pem is missing. Reinstall the updated package.");
         else if (state == 2 && result == -8) snprintf(detail, sizeof(detail), "HTTPS trust setup failed: the packaged CA bundle is empty, malformed, or too large.");
         else if (state == 2 && result == -9) snprintf(detail, sizeof(detail), "sceHttpsLoadCert rejected the packaged CA bundle: 0x%08X.", (unsigned)wb_model_download_last_errno());
-        else if (state == 2 && result <= -260000000 && result > -280000000) snprintf(detail, sizeof(detail), "HTTPS send failed · host: %s\n sceHttpGetLastErrno: 0x%08X. Send both values for diagnosis.", wb_model_download_last_host()[0] ? wb_model_download_last_host() : "(not captured)", (unsigned)wb_model_download_last_errno());
-        else if (state == 2 && result <= -250000000 && result > -260000000) snprintf(detail, sizeof(detail), "HTTPS send failed · host: %s\nraw sceHttpSendRequest error: 0x%06X.", wb_model_download_last_host()[0] ? wb_model_download_last_host() : "(not captured)", (unsigned)(-result - 250000000) & 0x00ffffffu);
+        else if (state == 2 && result <= -260000000 && result > -280000000) snprintf(detail, sizeof(detail), "HTTPS transport failed · host: %s\nlibcurl: %s (code %d).", wb_model_download_last_host()[0] ? wb_model_download_last_host() : "(not captured)", wb_model_download_last_error(), wb_model_download_last_errno());
+        
         else if (state == 2 && result == -25) snprintf(detail, sizeof(detail), "Download failed: HTTPS request could not be sent.");
         else if (state == 2 && result == -26) snprintf(detail, sizeof(detail), "Download failed: HTTP response status unavailable.");
         else if (state == 2 && result <= -1000 && result > -2000) snprintf(detail, sizeof(detail), "Hugging Face HTTP status: %d.", -result - 1000);
