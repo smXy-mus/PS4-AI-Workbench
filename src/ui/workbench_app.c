@@ -18,6 +18,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <time.h>
 
 #define WB_UI_ENTRIES 48
 #define WB_UI_SCAN_LIMIT 4096
@@ -80,6 +81,7 @@ static WbModelBackend gguf_backend;
 static pthread_t model_load_thread;
 static int model_load_state; /* 0 idle, 1 loading, 2 ready, 3 failed */
 static int model_load_result;
+static int model_load_joined;
 static char model_load_id[WB_MODEL_ID_MAX];
 static char active_model_id[WB_MODEL_ID_MAX];
 static pthread_mutex_t model_load_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -125,6 +127,7 @@ static void model_load_start(void) {
     snprintf(model_load_id, sizeof(model_load_id), "%s", model->id);
     model_load_state = 1;
     model_load_result = -999;
+    model_load_joined = 0;
     pthread_mutex_unlock(&model_load_lock);
     if (pthread_create(&model_load_thread, NULL, model_load_worker, NULL) != 0) {
         pthread_mutex_lock(&model_load_lock);
@@ -142,8 +145,9 @@ static void model_load_collect(void) {
     pthread_mutex_lock(&model_load_lock);
     state = model_load_state;
     pthread_mutex_unlock(&model_load_lock);
-    if (state == 2 || state == 3) {
+    if ((state == 2 || state == 3) && !model_load_joined) {
         (void)pthread_join(model_load_thread, NULL);
+        model_load_joined = 1;
         toast = state == 2 ? "GGUF model loaded · chat now uses this model" :
                              "GGUF model load failed · check file and memory";
     }
@@ -191,7 +195,7 @@ int wb_app_model_complete(const char *task, char *out, size_t capacity) {
             used += n;
             out[used] = '\0';
         }
-        if (state == WB_MODEL_POLL_PENDING) usleep(10000);
+        if (state == WB_MODEL_POLL_PENDING) { struct timespec pause = {0, 10000000}; nanosleep(&pause, NULL); }
     }
     return state == WB_MODEL_POLL_COMPLETE && used > 0;
 }
