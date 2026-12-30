@@ -78,6 +78,7 @@ static int model_download_result;
 static uint64_t model_download_received;
 static uint64_t model_download_total;
 static char model_download_id[WB_MODEL_ID_MAX];
+static char model_download_toast[160];
 
 static WbModelBackend gguf_backend;
 static pthread_t model_load_thread;
@@ -416,7 +417,13 @@ static void model_download_collect(void) {
         pthread_mutex_lock(&model_download_lock);
         model_download_state = 0;
         pthread_mutex_unlock(&model_download_lock);
-        toast = result == 0 ? "Model downloaded and SHA-256 verified" : (result == -5 ? "Download cancelled; partial file retained for retry" : "Download failed; partial file retained for retry");
+        if (result == 0) toast = "Model downloaded and SHA-256 verified";
+        else if (result == -5) toast = "Download cancelled; partial file retained for retry";
+        else {
+            snprintf(model_download_toast, sizeof(model_download_toast),
+                     "Download failed (code %d); partial file retained", result);
+            toast = model_download_toast;
+        }
     }
 }
 
