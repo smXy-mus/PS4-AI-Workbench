@@ -32,6 +32,14 @@ typedef struct {
     int has_tool_calls;
 } WbAgentReply;
 
+#ifdef __cplusplus
+extern "C" {
+#ifdef __cplusplus
+}
+#endif
+
+#endif
+
 /* Parse one non-streaming OpenAI-compatible Garlic chat completion.
  * Accepts string or object-valued function.arguments, but bounds every field.
  * Returns 1 for a structurally valid completion, 0 for malformed/oversized data.
