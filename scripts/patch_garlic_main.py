@@ -130,6 +130,22 @@ if "static int wb_garlic_model_ready;" not in text:
     text = text.replace(model_state_anchor,
         model_state_anchor + "\nstatic int wb_garlic_model_ready;", 1)
 
+# The old engine reserves a separate direct-memory block for its GPU weights.
+# GGUF inference is CPU/system-RAM based, so do not reserve that legacy block.
+if "GGUF CPU runtime: legacy direct-memory block disabled" not in text:
+    memory_start = "    int ext_ask = 1;"
+    memory_end = "    sceSysmoduleLoadModule(ORBIS_SYSMODULE_IME_DIALOG);"
+    memory_at = text.find(memory_start)
+    memory_end_at = text.find(memory_end, memory_at)
+    if memory_at < 0 or memory_end_at < 0:
+        raise SystemExit("Cannot safely locate legacy direct-memory reservation")
+    memory_block = """    /* GGUF CPU runtime: legacy direct-memory block disabled. */
+    ext_own = 0;
+    eng_ext_size = 0;
+    say("GGUF runtime: legacy GPU model memory block is not reserved");
+"""
+    text = text[:memory_at] + memory_block + text[memory_end_at:]
+
 if "GGUF-first startup: legacy Garlic model is not required" not in text:
     start_marker = "    model_choose();"
     end_marker = "    uint32_t prev = 0;"
