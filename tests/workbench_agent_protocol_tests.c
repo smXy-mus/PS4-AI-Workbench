@@ -91,6 +91,23 @@ int main(void) {
     assert(!wb_agent_parse_completion(response, WB_AGENT_RESPONSE_MAX + 1u, &reply));
 
     {
+        const char *chat =
+            "[{\"role\":\"system\",\"content\":\"You are local.\"},"
+            "{\"role\":\"user\",\"content\":\"Hello\\nworld\"}]";
+        WbAgentChatMessage parsed[WB_AGENT_CHAT_MESSAGE_MAX];
+        size_t parsed_count = 0;
+        assert(wb_agent_parse_messages(chat, parsed, WB_AGENT_CHAT_MESSAGE_MAX, &parsed_count));
+        assert(parsed_count == 2);
+        assert(!strcmp(parsed[0].role, "system"));
+        assert(!strcmp(parsed[1].role, "user"));
+        assert(!strcmp(parsed[1].content, "Hello\\nworld"));
+        assert(!wb_agent_parse_messages("[{\"role\":\"developer\",\"content\":\"x\"}]",
+                                        parsed, WB_AGENT_CHAT_MESSAGE_MAX, &parsed_count));
+        assert(!wb_agent_parse_messages("[{\"role\":\"user\",\"content\":null}]",
+                                        parsed, WB_AGENT_CHAT_MESSAGE_MAX, &parsed_count));
+    }
+
+    {
         const char *object_args =
             "{\"choices\":[{\"message\":{\"content\":\"Working\","
             "\"tool_calls\":[{\"id\":\"c2\",\"function\":{\"name\":\"list_workspace_files\","
