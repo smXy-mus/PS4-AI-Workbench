@@ -128,7 +128,11 @@ Only after Gates 0–4 pass may the Qwen branch replace the Garlic inference pat
 
 ## First implementation slice
 
-The backend-neutral interface and fake backend tests are committed. The pinned Linux CPU build is a portability proof only. For the current PS4 test title, the Workbench agent already uses Garlic's in-process native inference bridge; its physical-console behavior remains untested. The GGUF-specific llama.cpp route stays a separate experiment.
+The backend-neutral interface and fake backend tests remain in place. An initial src/ai/workbench_llama_backend.cpp implementation now binds that contract to the pinned llama.cpp C API: it validates a local GGUF header, applies the model-provided chat template, tokenizes messages, evaluates prompt batches, generates tokens on a worker thread, streams bounded output through poll, supports cancellation via llama's abort callback, and frees model/context state. It is CPU-only and exposes chat/cancellation capabilities only; non-empty tool definitions are rejected rather than silently ignored.
+
+The backend defaults to a 2K context and four CPU threads. It performs a conservative preflight estimate before model loading and a model/KV-cache estimate before context allocation. These estimates are admission guards, not measured PS4 memory use. The Qwen 4B profile is the first intended device candidate; the 6.7B profile may be rejected by the default memory guard. Runtime options are not configurable yet.
+
+An optional LLAMA_CPP_SOURCE_DIR CMake target and a pinned-source CI compile step were added. The adapter has not yet been shown to compile successfully in CI, and it has not been cross-compiled for PS4 or run against a real GGUF. The Model Manager does not select this backend yet; Garlic remains the active runtime in the packaged application.
 
 ## Non-goals
 
