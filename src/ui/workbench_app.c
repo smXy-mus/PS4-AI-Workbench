@@ -73,7 +73,6 @@ static int model_download_result;
 static uint64_t model_download_received;
 static uint64_t model_download_total;
 static char model_download_id[WB_MODEL_ID_MAX];
-static char model_download_status[160];
 
 static void model_download_progress(uint64_t received, uint64_t total, void *unused) {
     (void)unused;
@@ -108,7 +107,6 @@ static void model_download_start(void) {
     model_download_total = model->approximate_file_bytes;
     model_download_result = -999;
     model_download_state = 1;
-    snprintf(model_download_status, sizeof(model_download_status), "Starting %s", model->display_name);
     pthread_mutex_unlock(&model_download_lock);
     if (pthread_create(&model_download_thread, NULL, model_download_worker, NULL) != 0) {
         pthread_mutex_lock(&model_download_lock);
@@ -231,9 +229,11 @@ void wb_app_toggle(void) {
     if (active) {
         active = 0;
         in_preview = 0;
+        model_manager_open = 0;
         return;
     }
     active = 1;
+    model_manager_open = 0;
     assistant_home = 1;
     workspace_open = 0;
     in_preview = 0;
@@ -675,7 +675,8 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
             }
         }
         if (mouse_was_preview && (mouse.pressed & 2u)) { in_preview = 0; preview_editable = 0; }
-        if (!mouse_was_preview && !mouse_was_review && (mouse.pressed & 2u)) go_parent();
+        if (model_manager_open && (mouse.pressed & 2u)) { model_manager_open = 0; assistant_home = 1; }
+        else if (!mouse_was_preview && !mouse_was_review && (mouse.pressed & 2u)) go_parent();
     }
     if (in_review) {
         if (pressed & (WB_INPUT_CIRCLE | WB_INPUT_LEFT)) { in_review = 0; review_confirm_armed = 0; return; }
