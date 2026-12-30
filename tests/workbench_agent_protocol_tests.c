@@ -5,6 +5,26 @@
 
 int main(void) {
     {
+        const char *history =
+            "[{\"role\":\"system\",\"content\":\"system\"},"
+            "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"t1\","
+            "\"type\":\"function\",\"function\":{\"name\":\"read_workspace_file\",\"arguments\":\"{}\"}}]},"
+            "{\"role\":\"tool\",\"tool_call_id\":\"t1\",\"content\":\"{\\\"ok\\\":true}\"}]";
+        WbAgentChatMessage parsed[WB_AGENT_CHAT_MESSAGE_MAX];
+        size_t count = 0;
+        assert(wb_agent_parse_messages(history, parsed, WB_AGENT_CHAT_MESSAGE_MAX, &count));
+        assert(count == 3);
+        assert(!strcmp(parsed[1].role, "assistant"));
+        assert(strstr(parsed[1].content, "requested a workspace tool") != NULL);
+        assert(!strcmp(parsed[2].role, "tool"));
+        assert(strstr(parsed[2].content, "\"ok\"") != NULL);
+        assert(!wb_agent_parse_messages(
+            "[{\"role\":\"assistant\",\"content\":null}]",
+            parsed, WB_AGENT_CHAT_MESSAGE_MAX, &count));
+    }
+
+
+    {
         const char *tool_history =
             "{\"model\":\"GGUF-local\",\"messages\":[{\"role\":\"system\",\"content\":\"system\"},"
             "{\"role\":\"user\",\"content\":\"edit file\"},"
