@@ -77,6 +77,8 @@ replacement = """        uint32_t pressed = buttons & ~prev;
             if (pressed & ORBIS_PAD_BUTTON_TRIANGLE) wb_buttons |= 0x00000004u;
             if (pressed & ORBIS_PAD_BUTTON_UP) wb_buttons |= 0x00000010u;
             if (pressed & ORBIS_PAD_BUTTON_DOWN) wb_buttons |= 0x00000020u;
+            if (pressed & ORBIS_PAD_BUTTON_LEFT) wb_buttons |= 0x00004000u;
+            if (pressed & ORBIS_PAD_BUTTON_RIGHT) wb_buttons |= 0x00008000u;
             if (pressed & ORBIS_PAD_BUTTON_SQUARE) wb_buttons |= 0x00000040u;
             if (pressed & ORBIS_PAD_BUTTON_L1) wb_buttons |= 0x00000080u;
             if (pressed & ORBIS_PAD_BUTTON_R1) wb_buttons |= 0x00000100u;
