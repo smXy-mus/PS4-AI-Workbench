@@ -153,6 +153,7 @@ for required in (
     "Press Square to cancel safely",
 ):
     assert required in ui, f"Model Manager UI missing: {required}"
+assert "Download failed (code %d)" in ui
 assert "WB_INPUT_CTRL_M" in input_h
 assert "case 16: pressed |= WB_INPUT_CTRL_M;" in input_c
 assert "(void)sceSysmoduleLoadModule(ORBIS_SYSMODULE_KEYBOARD);" in input_c
