@@ -420,7 +420,7 @@ static void wb_run_local_agent_task(const char *task) {
     if (wb_app_model_ready()) {
         char gguf_answer[WB_AGENT_CONTENT_MAX] = {0};
         int ok = wb_app_model_complete(task, gguf_answer, sizeof(gguf_answer), wb_local_agent_cancelled, NULL);
-        if (!ok) {
+        if (!ok && !gguf_answer[0]) {
             snprintf(gguf_answer, sizeof(gguf_answer),
                      "GGUF inference failed or returned no text. Check model/context memory and try again.");
         }
