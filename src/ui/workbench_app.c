@@ -115,6 +115,11 @@ static void *model_load_worker(void *unused) {
 
 static void model_load_start(void) {
     const WbModelCatalogEntry *model = wb_model_catalog_get((size_t)model_selected);
+    int downloading;
+    pthread_mutex_lock(&model_download_lock);
+    downloading = model_download_state == 1;
+    pthread_mutex_unlock(&model_download_lock);
+    if (downloading) { toast = "Wait for the download to finish"; return; }
     if (!model) { toast = "Unknown model"; return; }
     pthread_mutex_lock(&model_load_lock);
     if (model_load_state == 1) {
@@ -233,6 +238,11 @@ static int model_download_is_running(void) {
 
 static void model_download_start(void) {
     const WbModelCatalogEntry *model = wb_model_catalog_get((size_t)model_selected);
+    int loading_or_active;
+    pthread_mutex_lock(&model_load_lock);
+    loading_or_active = model_load_state == 1 || model_load_state == 2;
+    pthread_mutex_unlock(&model_load_lock);
+    if (loading_or_active) { toast = "Wait for GGUF loading or restart before downloading another model"; return; }
     if (!model) { toast = "Unknown model"; return; }
     pthread_mutex_lock(&model_download_lock);
     if (model_download_state == 1) {
