@@ -75,6 +75,7 @@ static pthread_t model_download_thread;
 static pthread_mutex_t model_download_lock = PTHREAD_MUTEX_INITIALIZER;
 static int model_download_state; /* 0 idle, 1 running, 2 finished */
 static int model_download_result;
+static int model_download_joined;
 static uint64_t model_download_received;
 static uint64_t model_download_total;
 static char model_download_id[WB_MODEL_ID_MAX];
@@ -393,6 +394,7 @@ static void model_download_start(void) {
     model_download_received = 0;
     model_download_total = model->approximate_file_bytes;
     model_download_result = -999;
+    model_download_joined = 0;
     wb_model_download_clear_cancel();
     model_download_state = 1;
     pthread_mutex_unlock(&model_download_lock);
@@ -407,19 +409,30 @@ static void model_download_start(void) {
 }
 
 static void model_download_collect(void) {
-    int state, result;
+    int state, result, joined;
     pthread_mutex_lock(&model_download_lock);
     state = model_download_state;
     result = model_download_result;
+    joined = model_download_joined;
+    if (state == 2 && !joined) model_download_joined = 1;
     pthread_mutex_unlock(&model_download_lock);
-    if (state == 2) {
+    if (state == 2 && !joined) {
         (void)pthread_join(model_download_thread, NULL);
-        pthread_mutex_lock(&model_download_lock);
-        model_download_state = 0;
-        pthread_mutex_unlock(&model_download_lock);
-        if (result == 0) toast = "Model downloaded and SHA-256 verified";
-        else if (result == -5) toast = "Download cancelled; partial file retained for retry";
-        else {
+        if (result == 0) {
+            toast = "Model downloaded and SHA-256 verified";
+        } else if (result == -5) {
+            toast = "Download cancelled; partial file retained for retry";
+        } else if (result <= -260000000 && result > -280000000) {
+            snprintf(model_download_toast, sizeof(model_download_toast),
+                     "HTTPS send failed · last errno 0x%08X · details on screen",
+                     (unsigned)wb_model_download_last_errno());
+            toast = model_download_toast;
+        } else if (result <= -250000000 && result > -260000000) {
+            snprintf(model_download_toast, sizeof(model_download_toast),
+                     "HTTPS send failed · raw error 0x%06X",
+                     (unsigned)(-result - 250000000) & 0x00ffffffu);
+            toast = model_download_toast;
+        } else {
             snprintf(model_download_toast, sizeof(model_download_toast),
                      "Download failed (code %d); partial file retained", result);
             toast = model_download_toast;
