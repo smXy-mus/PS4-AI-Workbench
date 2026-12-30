@@ -133,6 +133,7 @@ static void model_load_start(void) {
         pthread_mutex_lock(&model_load_lock);
         model_load_state = 3;
         model_load_result = (int)WB_MODEL_BACKEND_ERROR;
+        model_load_joined = 1;
         pthread_mutex_unlock(&model_load_lock);
         toast = "Could not start model loader";
         return;
