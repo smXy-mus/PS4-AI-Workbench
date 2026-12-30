@@ -155,3 +155,14 @@ The first backend-neutral contract slice is now present in `src/ai/workbench_mod
 This is an interface and lifecycle test only. It is **not** a Qwen runtime, GGUF loader, llama.cpp integration, PS4 cross-build, or console proof. Garlic remains unchanged.
 
 The host CI workflow now also runs on this spike branch. The expanded backend failure-path suite passed in GitHub Actions run `52576534472` (run #371). The separate pinned llama.cpp CPU-only host workflow has passed its Linux CLI build and version check. The exact GGUF artifact, model hash, host inference, memory measurements, PS4 cross-build, and console tests remain open. The smoke runner is prepared and its shell syntax is checked in the pinned host workflow; it has not yet been run because no model artifact is present in the repository or CI.
+
+
+## Current GGUF integration status (30 December 2026)
+
+The \`qwen-coder-spike\` branch now contains the CPU-only llama.cpp backend, Model Manager download/verification/loading path, and an application-level adapter from strict local JSON replies into the existing bounded agent session. The adapter can route one allowlisted workspace tool call per model response; edits are staged as reviewable proposals, never written automatically. Square-button cancellation is polled during inference.
+
+The model still has to follow the exact local JSON response envelope (\`{"answer":"..."}\` or \`{"tool_call":{"name":"...","arguments":{...}}}\`). This is not native llama.cpp function calling. The parser, request serialization, tool dispatcher, and cancellation path have host contract tests, but the current head's CI runs must pass before this slice is considered build-verified.
+
+A separate test-title PKG and ZIP were successfully produced by the package workflow on commit \`7843333d062fbb6a212778c25b0a077666b1b1e5\`; that artifact predates the newest agent-loop changes and must not be treated as a package of the current branch head. The latest branch still needs a fresh PKG build after the integration changes.
+
+No real GGUF model has been loaded by this backend on a PS4. Firmware 14.05 launch, model load, generation, tool use, cancellation, memory, and input testing remain outstanding. Do not call this beta-ready until those device gates pass.
