@@ -39,23 +39,24 @@ bounded local sink, and reuses Garlic's prompt builder and generation path.
 main thread. `API_LOCAL_FD` is a sentinel, not a socket; the local path does not
 enable the LAN API, open a listener, or use HTTP.
 
-## Recommended implementation order
+## Next engineering gates
 
-1. Keep the current backend-neutral Workbench contract. It is a useful seam.
-2. Prototype a **native Garlic adapter inside the same title/process** against
-   the pinned `Engine` and tokenizer APIs. Do not launch a second runtime and
-   do not route ordinary inference through a remote service.
-3. Reuse the upstream prompt/template and generation behavior where possible;
-   do not invent a parallel tokenization or sampling path without tests.
-4. Make inference cooperative with the Garlic main loop. A Workbench request
-   must not race chat, dictation, Python, model switching, or the engine's
-   GPU-memory lending operations.
-5. Start with text-only completion and a small context. Add tool-call
-   serialization only after deterministic prompt/stop-token tests pass.
-6. Keep workspace tools deterministic and permission-gated. Model output
-   proposes actions; it never writes files directly.
-7. Run host tests, cross-build the test-title PKG, then verify startup,
-   generation, cancellation, and offline behavior on the actual PS4.
+1. Keep the current same-process adapter; do not replace it with HTTP, a
+   loopback socket, or a second inference runtime.
+2. Run the new static bridge-contract test in CI alongside the portable C
+   tests. It verifies sentinel-FD routing, sink framing, cancellation hooks,
+   and the synchronous stack-owned `ApiJob` lifetime.
+3. Add runtime-level tests around output overflow, malformed request handling,
+   cancellation during prompt ingestion and token generation, and repeated
+   sequential turns.
+4. Keep the model-owning main thread as the sole inference owner. The current
+   synchronous call prevents races with chat/model switching but can block
+   some input while the model is running; test the cancel path carefully.
+5. Keep workspace tools deterministic and permission-gated. Tool output is
+   untrusted input; proposals must be reviewed before any file is applied.
+6. Build the test-title PKG with OpenOrbis, then verify app launch, model load,
+   one ordinary completion, one tool round, cancellation, repeated turns,
+   keyboard/mouse/DS4 input, and offline operation on the target PS4.
 
 ## What this changes about the Qwen/llama.cpp spike
 
@@ -72,11 +73,10 @@ conversion and engine implementation is demonstrated.
 
 ## Explicitly unverified
 
-- The in-process bridge is compiled into the test-title PKG, but has not yet
-  been exercised on the physical PS4.
-- The adapter reuses the API job/generation path rather than accessing the
-  static `Engine` object directly; lifetime and cancellation behavior still
-  need dedicated tests.
+- The in-process bridge is covered by static contract checks and target
+  package compilation, but has not yet been exercised on the physical PS4.
+- Cancellation and sequential-session behavior still need on-console tests;
+  static checks cannot prove that button input remains responsive in practice.
 - No PS4 test has been run for the downloader, model loading, or live
   Workbench inference.
 - No standalone 27B weight URL/checksum is wired into the Workbench downloader.
