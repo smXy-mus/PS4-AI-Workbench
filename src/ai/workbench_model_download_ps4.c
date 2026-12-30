@@ -42,7 +42,7 @@ static int load_https_ca_bundle(void){
   g_ca_bundle=(char*)malloc((size_t)file_size+1u);if(!g_ca_bundle){fclose(fp);return -8;}
   got=fread(g_ca_bundle,1,(size_t)file_size,fp);
   if(fclose(fp)!=0||got!=(size_t)file_size){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
-  g_ca_bundle[file_size]='\\0';cursor=g_ca_bundle;
+  g_ca_bundle[file_size]='\0';cursor=g_ca_bundle;
   memset(g_ca_pem,0,sizeof(g_ca_pem));memset(g_ca_refs,0,sizeof(g_ca_refs));
   for(;;){
    begin=strstr(cursor,begin_marker);end=strstr(cursor,end_marker);
@@ -50,7 +50,7 @@ static int load_https_ca_bundle(void){
    if(end&&end<begin){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
    if(count>=WB_CA_MAX_CERTS){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
    end=strstr(begin+sizeof(begin_marker)-1u,end_marker);if(!end){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
-   after=end+sizeof(end_marker)-1u;if(*after=='\\r')++after;if(*after=='\\n')++after;
+   after=end+sizeof(end_marker)-1u;if(*after=='\r')++after;if(*after=='\n')++after;
    g_ca_pem[count].ptr=begin;g_ca_pem[count].size=(size_t)(after-begin);
    g_ca_refs[count]=&g_ca_pem[count];++count;cursor=after;
   }
