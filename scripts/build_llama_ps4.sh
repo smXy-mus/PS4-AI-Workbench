@@ -31,8 +31,8 @@ for required in "$(command -v "$CC" || true)" "$(command -v "$CXX" || true)" "$(
     fi
 done
 
-mkdir -p "$WRAPPERS" "$BUILD_DIR/compat"
-cat > "$BUILD_DIR/compat/pthread_np.h" <<'EOF'
+mkdir -p "$WRAPPERS" "$BUILD/compat"
+cat > "$BUILD/compat/pthread_np.h" <<'EOF'
 #ifndef WB_OPENORBIS_PTHREAD_NP_H
 #define WB_OPENORBIS_PTHREAD_NP_H
 /* OpenOrbis does not expose FreeBSD pthread_np affinity extensions.
@@ -43,7 +43,7 @@ cat > "$BUILD_DIR/compat/pthread_np.h" <<'EOF'
 EOF
 cat > "$WRAPPERS/ps4-cc" <<EOF
 #!/usr/bin/env sh
-exec "$CC" --target=x86_64-pc-freebsd12-elf -O2 -fPIC -funwind-tables -fno-stack-protector -fshort-wchar -D_GNU_SOURCE -isystem "$BUILD_DIR/compat" -isysroot "$OO" -isystem "$OO/include" "\$@"
+exec "$CC" --target=x86_64-pc-freebsd12-elf -O2 -fPIC -funwind-tables -fno-stack-protector -fshort-wchar -D_GNU_SOURCE -isystem "$BUILD/compat" -isysroot "$OO" -isystem "$OO/include" "\$@"
 EOF
 cat > "$WRAPPERS/ps4-cxx" <<EOF
 #!/usr/bin/env sh
