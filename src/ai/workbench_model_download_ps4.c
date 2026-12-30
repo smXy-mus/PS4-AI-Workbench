@@ -44,7 +44,9 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  if(verify_file(final_path,expected_size,expected_sha256)==0)return 0;
  {struct stat st;if(stat(part_path,&st)==0&&st.st_size>0)existing=(uint64_t)st.st_size;}
  if(expected_size&&existing>expected_size){if(unlink(part_path)!=0)return -3;existing=0;}
+ if(existing==expected_size&&expected_size&&verify_file(part_path,expected_size,expected_sha256)==0){if(rename(part_path,final_path)==0)return 0;return -3;}
  tpl=sceHttpCreateTemplate(g_http_ctx,WB_HTTP_AGENT,ORBIS_HTTP_VERSION_1_1,1);if(tpl<0)goto done;
+ if(sceHttpSetAutoRedirect(tpl,1)<0)goto done;
  conn=sceHttpCreateConnectionWithURL(tpl,url,1);if(conn<0)goto done;req=sceHttpCreateRequestWithURL(conn,ORBIS_METHOD_GET,url,0);if(req<0)goto done;
  if(existing){snprintf(range,sizeof(range),"bytes=%llu-",(unsigned long long)existing);if(sceHttpAddRequestHeader(req,"Range",range,0)<0)goto done;}
  if(sceHttpSendRequest(req,NULL,0)<0||sceHttpGetStatusCode(req,&status)<0)goto done;
