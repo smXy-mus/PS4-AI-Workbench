@@ -1122,7 +1122,7 @@ void wb_app_draw(void) {
         else if (state == 1 && total) snprintf(detail, sizeof(detail), "Downloading %s\n%llu / %llu bytes · %llu%%\n\nKeep the console powered on. Press Square to cancel safely.", model_download_id, (unsigned long long)received, (unsigned long long)total, (unsigned long long)((received * 100u) / total));
         else if (load_state == 1) snprintf(detail, sizeof(detail), "Loading GGUF model %s\nThis may take a while. Keep the console powered on.", model_load_id);
         else if (load_state == 2) snprintf(detail, sizeof(detail), "ACTIVE GGUF MODEL: %s\nResult: loaded successfully. Chat uses this local CPU model.\n\nModel switching requires an app restart for now.", active_id);
-        else if (load_state == 3) snprintf(detail, sizeof(detail), "GGUF model load failed (code %d).\nCheck that the verified file exists and that enough memory is available.", load_result);
+        else if (load_state == 3 && state != 2) snprintf(detail, sizeof(detail), "GGUF model load failed (code %d).\nCheck that the verified file exists and that enough memory is available.", load_result);
         else if (state == 2 && result == 0) snprintf(detail, sizeof(detail), "Download verified successfully.\n\nThe GGUF file passed size, magic and SHA-256 checks. Use Load selected GGUF to activate.");
         else if (state == 2 && result == -11) snprintf(detail, sizeof(detail), "Download rejected: catalog URL is missing or is not HTTPS.\n\nThis is a package/catalog validation error, not a network timeout.");
         else if (state == 2 && result == -12) snprintf(detail, sizeof(detail), "Download rejected: unsafe or invalid catalog filename.\n\nNo network request was started.");
@@ -1135,8 +1135,8 @@ void wb_app_draw(void) {
         else if (state == 2 && result == -7) snprintf(detail, sizeof(detail), "HTTPS trust setup failed: /app0/assets/cacert.pem is missing. Reinstall the updated package.");
         else if (state == 2 && result == -8) snprintf(detail, sizeof(detail), "HTTPS trust setup failed: the packaged CA bundle is empty, malformed, or too large.");
         else if (state == 2 && result == -9) snprintf(detail, sizeof(detail), "sceHttpsLoadCert rejected the packaged CA bundle: 0x%08X.", (unsigned)wb_model_download_last_errno());
-        else if (state == 2 && result <= -260000000 && result > -280000000) snprintf(detail, sizeof(detail), "HTTPS send failed · sceHttpGetLastErrno: 0x%08X. Send this full code for diagnosis.", (unsigned)wb_model_download_last_errno());
-        else if (state == 2 && result <= -250000000 && result > -260000000) snprintf(detail, sizeof(detail), "HTTPS send failed · raw sceHttpSendRequest error: 0x%06X. Last-errno query was unavailable.", (unsigned)(-result - 250000000) & 0x00ffffffu);
+        else if (state == 2 && result <= -260000000 && result > -280000000) snprintf(detail, sizeof(detail), "HTTPS send failed · host: %s\n sceHttpGetLastErrno: 0x%08X. Send both values for diagnosis.", wb_model_download_last_host()[0] ? wb_model_download_last_host() : "(not captured)", (unsigned)wb_model_download_last_errno());
+        else if (state == 2 && result <= -250000000 && result > -260000000) snprintf(detail, sizeof(detail), "HTTPS send failed · host: %s\nraw sceHttpSendRequest error: 0x%06X.", wb_model_download_last_host()[0] ? wb_model_download_last_host() : "(not captured)", (unsigned)(-result - 250000000) & 0x00ffffffu);
         else if (state == 2 && result == -25) snprintf(detail, sizeof(detail), "Download failed: HTTPS request could not be sent.");
         else if (state == 2 && result == -26) snprintf(detail, sizeof(detail), "Download failed: HTTP response status unavailable.");
         else if (state == 2 && result <= -1000 && result > -2000) snprintf(detail, sizeof(detail), "Hugging Face HTTP status: %d.", -result - 1000);
