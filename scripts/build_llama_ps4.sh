@@ -25,7 +25,7 @@ else
     exit 3
 fi
 
-for required in "$(command -v "$CC" || true)" "$(command -v "$CXX" || true)" "$(command -v "$AR" || true)" "$(command -v "$RANLIB" || true)" "$OO/include" "$OO/include/c++/v1" "$OO/lib" "$OO/link.x" "$LLAMA_SOURCE/CMakeLists.txt"; do
+for required in "$(command -v "$CC" || true)" "$(command -v "$CXX" || true)" "$(command -v "$AR" || true)" "$(command -v "$RANLIB" || true)" "$OO/include" "$OO/include/c++/v1" "$OO/lib" "$OO/link.x" "$LLAMA_SOURCE/CMakeLists.txt" "$MBEDTLS_SOURCE/CMakeLists.txt"; do
     if [[ ! -e "$required" ]]; then
         echo "Missing PS4 GGUF build prerequisite: $required" >&2
         exit 2
