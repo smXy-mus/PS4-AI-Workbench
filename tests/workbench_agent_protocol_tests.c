@@ -5,6 +5,23 @@
 
 int main(void) {
     {
+        const char *request_json =
+            "{\"model\":\"GGUF-local\",\"messages\":[{\"role\":\"system\",\"content\":\"system\"},"
+            "{\"role\":\"user\",\"content\":\"inspect files\"}],\"tools\":[],\"max_tokens\":256}";
+        char parsed_messages[4096], parsed_tools[4096];
+        unsigned parsed_max_tokens = 0;
+        assert(wb_agent_parse_request(request_json, parsed_messages, sizeof(parsed_messages),
+                                      parsed_tools, sizeof(parsed_tools), &parsed_max_tokens));
+        assert(parsed_max_tokens == 256);
+        assert(strstr(parsed_messages, "\"role\":\"user\"") != NULL);
+        assert(!strcmp(parsed_tools, "[]"));
+        assert(!wb_agent_parse_request("{\"messages\":[],\"tools\":{},\"max_tokens\":0}",
+                                       parsed_messages, sizeof(parsed_messages),
+                                       parsed_tools, sizeof(parsed_tools), &parsed_max_tokens));
+    }
+
+
+    {
         const char *answer_json = "{\"answer\":\"GGUF local reply\"}";
         const char *call_json = "{\"tool_call\":{\"name\":\"read_workspace_file\",\"arguments\":{\"path\":\"notes.txt\",\"max_bytes\":2048}}}";
         WbAgentReply local;
