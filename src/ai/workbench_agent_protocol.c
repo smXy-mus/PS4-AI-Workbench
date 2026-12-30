@@ -287,7 +287,7 @@ int wb_agent_parse_local_reply(const char *json, size_t length, WbAgentReply *re
     ws(&j);
     if (j.pos != j.n) return 0;
     if (object_get(&j, root, "answer", &answer)) {
-        if (!copy_string(&j, answer, reply->content, sizeof(reply->content), 1)) return 0;
+        if (!copy_string(&j, answer, reply->content, sizeof(reply->content), 0)) return 0;
         return !object_get(&j, root, "tool_call", &tool_call);
     }
     if (!object_get(&j, root, "tool_call", &tool_call) || tool_call.type != 'o' ||
