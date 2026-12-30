@@ -22,10 +22,40 @@ if new not in s:
  if len(m)!=1: raise SystemExit("Cannot safely add SceHttp/SceSsl linker libraries")
  s=s.replace(m[0],new,1);p.write_text(s,encoding="utf-8")
 PY2
+# Bundle curl's public headers beside the overlay so the PS4 C sources compile
+# against exactly the same pinned API as the static transport archive.
+if [[ ! -s "$ROOT/vendor/curl/include/curl/curl.h" ]]; then
+  echo "Pinned curl headers are missing: $ROOT/vendor/curl/include/curl/curl.h" >&2
+  exit 4
+fi
+mkdir -p "$CHAT/curl"
+cp "$ROOT/vendor/curl/include/curl/"*.h "$CHAT/curl/"
+
+python3 - "$UPSTREAM/build_chat.py" <<'PY3'
+import os, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+marker = 'LIBS = ["-lc", "-lm", "-lkernel", "-lSceGnmDriver", "-lSceVideoOut", "-lScePad", "-lSceUserService", "-lSceSysmodule",\n        "-lSceImeDialog", "-lSceCommonDialog", "-lSceAudioIn", "-lSceAudioOut", "-lSceSystemService", "-lSceNet"]'
+if "WB_TRANSPORT_LIB_DIR" not in s:
+    if marker not in s:
+        raise SystemExit("Cannot safely locate Garlic's final linker library list")
+    addition = marker + '''
+TRANSPORT_LIB_DIR = pathlib.Path(os.environ.get("WB_TRANSPORT_LIB_DIR", ""))
+TRANSPORT_LIBS = [TRANSPORT_LIB_DIR / name for name in
+                  ("libcurl.a", "libmbedtls.a", "libmbedx509.a", "libmbedcrypto.a")]
+missing = [str(lib) for lib in TRANSPORT_LIBS if not lib.is_file()]
+if missing:
+    raise SystemExit("Missing PS4 HTTPS transport archives: " + ", ".join(missing))
+LIBS += ["-Wl,--start-group", *map(str, TRANSPORT_LIBS), "-Wl,--end-group", "-lc", "-lm", "-lkernel", "-lSceNet"]'''
+    s = s.replace(marker, addition, 1)
+    p.write_text(s, encoding="utf-8")
+PY3
 grep -q 'wb_model_download_catalog' "$CHAT/workbench_model_download_ps4.c"
+grep -q 'curl_easy_perform' "$CHAT/workbench_model_download_ps4.c"
+grep -q 'CURLOPT_SSL_VERIFYPEER' "$CHAT/workbench_model_download_ps4.c"
 grep -q 'wb_sha256_final' "$CHAT/workbench_sha256.c"
 grep -q 'wb_model_catalog_find' "$CHAT/workbench_model_catalog.c"
-grep -q '"-lSceHttp", "-lSceSsl"' "$UPSTREAM/build_chat.py"
+grep -q 'WB_TRANSPORT_LIB_DIR' "$UPSTREAM/build_chat.py"
 python3 -m py_compile "$UPSTREAM/build_chat.py"
-printf '%s\n' "Workbench overlay includes pinned Qwen/DeepSeek GGUF catalog and verified HTTPS downloader." > "$CHAT/WORKBENCH_OVERLAY.txt"
+printf '%s\n' "Workbench overlay uses pinned libcurl/mbedTLS HTTPS with certificate validation and SHA-256 verification." > "$CHAT/WORKBENCH_OVERLAY.txt"
 echo "Workbench overlay applied: verified model download core installed."
