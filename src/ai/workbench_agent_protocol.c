@@ -593,7 +593,7 @@ int wb_agent_parse_request(const char *request_json,
     Value root, messages, tools, tokens;
     char number[16];
     char *end = NULL;
-    unsigned long value;
+    unsigned long parsed_tokens;
     WbAgentChatMessage parsed[WB_AGENT_CHAT_MESSAGE_MAX];
     size_t count = 0, number_length;
     if (!request_json || !messages_json || !messages_capacity ||
@@ -601,7 +601,7 @@ int wb_agent_parse_request(const char *request_json,
     messages_json[0] = 0;
     tools_json[0] = 0;
     j.p = request_json; j.n = strlen(request_json); j.pos = 0;
-    if (!j.n || j.n > WB_AGENT_SESSION_JSON_MAX ||
+    if (!j.n || j.n > WB_AGENT_RESPONSE_MAX ||
         !value(&j, &root, 0) || root.type != 'o') return 0;
     ws(&j);
     if (j.pos != j.n ||
@@ -619,8 +619,8 @@ int wb_agent_parse_request(const char *request_json,
     memcpy(number, request_json + tokens.start, number_length);
     number[number_length] = 0;
     if (number[0] == '-' || number[0] == '0' && number[1]) return 0;
-    value = strtoul(number, &end, 10);
-    if (!end || *end || value < 1 || value > 1024) return 0;
-    *max_tokens = (unsigned)value;
+    parsed_tokens = strtoul(number, &end, 10);
+    if (!end || *end || parsed_tokens < 1 || parsed_tokens > 1024) return 0;
+    *max_tokens = (unsigned)parsed_tokens;
     return 1;
 }
