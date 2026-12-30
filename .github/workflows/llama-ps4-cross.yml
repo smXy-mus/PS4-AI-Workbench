@@ -64,7 +64,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: workbench-llama-ps4-static-libraries
-          path: build/llama-ps4/**/*.a
+          path: |
+            build/llama-ps4/**/*.a
+            build/llama-ps4/workbench_llama_backend_smoke
           if-no-files-found: error
           compression-level: 6
           retention-days: 7
