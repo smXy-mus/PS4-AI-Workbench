@@ -16,8 +16,11 @@ static int keyboard_start(void) {
     if (keyboard_attempted) return keyboard_handle >= 0;
     keyboard_attempted = 1;
 
-    if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_KEYBOARD) != 0) return 0;
-    if (sceKeyboardInit() != 0) return 0;
+    /* These calls may report "already loaded/initialized" on a system where
+     * Garlic or another resident component owns the keyboard service. Do not
+     * abort before attempting to open the user's physical USB keyboard. */
+    (void)sceSysmoduleLoadModule(ORBIS_SYSMODULE_KEYBOARD);
+    (void)sceKeyboardInit();
     if (sceUserServiceGetInitialUser(&user_id) != 0 || user_id < 0) return 0;
 
     keyboard_handle = sceKeyboardOpen(user_id, 0, 0, NULL);
