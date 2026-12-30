@@ -100,8 +100,8 @@ static void *model_load_worker(void *unused) {
         result = WB_MODEL_INVALID_ARGUMENT;
     } else {
         const char *options = model->kind == WB_MODEL_KIND_CODING
-            ? "{\\"context_tokens\\":1024}"
-            : "{\\"context_tokens\\":2048}";
+            ? "{\"context_tokens\":1024}"
+            : "{\"context_tokens\":2048}";
         result = wb_model_backend_initialize_llama(&gguf_backend, path, options);
     }
     pthread_mutex_lock(&model_load_lock);
