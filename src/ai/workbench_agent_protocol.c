@@ -594,8 +594,7 @@ int wb_agent_parse_request(const char *request_json,
     char number[16];
     char *end = NULL;
     unsigned long parsed_tokens;
-    WbAgentChatMessage parsed[WB_AGENT_CHAT_MESSAGE_MAX];
-    size_t count = 0, number_length;
+    size_t number_length;
     if (!request_json || !messages_json || !messages_capacity ||
         !tools_json || !tools_capacity || !max_tokens) return 0;
     messages_json[0] = 0;
@@ -609,11 +608,13 @@ int wb_agent_parse_request(const char *request_json,
         !object_get(&j, root, "tools", &tools) || tools.type != 'a' ||
         !object_get(&j, root, "max_tokens", &tokens) || tokens.type != 'p')
         return 0;
-    if (!raw_value(messages_json, messages_capacity, &(size_t){0}, request_json, messages)) return 0;
-    if (!raw_value(tools_json, tools_capacity, &(size_t){0}, request_json, tools)) return 0;
-    if (!wb_agent_parse_messages(messages_json, parsed, WB_AGENT_CHAT_MESSAGE_MAX, &count))
-        return 0;
-    if (!validate_json_type(tools_json, 'a')) return 0;
+    {
+        size_t offset = 0;
+        if (!raw_value(messages_json, messages_capacity, &offset, request_json, messages)) return 0;
+        offset = 0;
+        if (!raw_value(tools_json, tools_capacity, &offset, request_json, tools)) return 0;
+    }
+    if (!validate_json_type(messages_json, 'a') || !validate_json_type(tools_json, 'a')) return 0;
     number_length = tokens.end - tokens.start;
     if (!number_length || number_length >= sizeof(number)) return 0;
     memcpy(number, request_json + tokens.start, number_length);
