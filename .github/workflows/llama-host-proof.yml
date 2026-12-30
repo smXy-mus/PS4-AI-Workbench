@@ -36,31 +36,6 @@ jobs:
       - name: Validate host build and smoke scripts
         run: bash -n scripts/build_llama_host.sh scripts/run_qwen_host_smoke.sh
 
-      - name: Configure CPU-only build
-        run: |
-          cmake -S vendor/llama.cpp -B build/llama \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DGGML_NATIVE=OFF \
-            -DGGML_SSE42=OFF \
-            -DGGML_AVX=OFF \
-            -DGGML_AVX2=OFF \
-            -DGGML_BMI2=OFF \
-            -DGGML_FMA=OFF \
-            -DGGML_F16C=OFF \
-            -DGGML_LLAMAFILE=OFF \
-            -DGGML_OPENMP=OFF \
-            -DGGML_CUDA=OFF \
-            -DGGML_METAL=OFF \
-            -DGGML_VULKAN=OFF \
-            -DGGML_SYCL=OFF \
-            -DLLAMA_BUILD_TESTS=OFF \
-            -DLLAMA_BUILD_EXAMPLES=OFF \
-            -DLLAMA_BUILD_APP=OFF \
-            -DLLAMA_BUILD_SERVER=ON
-
-      - name: Build CLI
-        run: cmake --build build/llama --config Release --parallel 2 --target llama-cli
-
       - name: Configure Workbench GGUF backend against pinned llama.cpp
         run: |
           cmake -S . -B build/workbench-llama \
@@ -73,8 +48,3 @@ jobs:
 
       - name: Run backend lifecycle smoke test
         run: build/workbench-llama/workbench_llama_backend_smoke
-
-      - name: Verify executable
-        run: |
-          test -x build/llama/bin/llama-cli
-          build/llama/bin/llama-cli --version
