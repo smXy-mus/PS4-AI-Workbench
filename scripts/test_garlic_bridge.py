@@ -82,6 +82,38 @@ assert "start_turn(wb_task)" not in main
 assert "static void wb_run_local_agent_task(const char *task)" in api_run
 assert "wb_agent_session_run(&config, answer, sizeof(answer), &rounds)" in api_run
 assert "config.dispatch = (workspace && proposals) ? wb_local_agent_dispatch : NULL;" in api_run
+assert "if (wb_app_model_ready())" in api_run
+assert "wb_app_model_complete(task, gguf_answer, sizeof(gguf_answer))" in api_run
+
+# The Model Manager's selected verified GGUF must reach the real backend ABI.
+ui_header = (ROOT / "src" / "ui" / "workbench_app.h").read_text(encoding="utf-8")
+for required in (
+    '#include "workbench_llama_backend.h"',
+    '#include "workbench_agent_protocol.h"',
+    "wb_model_backend_initialize_llama(&gguf_backend, path, NULL)",
+    "wb_model_backend_begin(&gguf_backend, &request)",
+    "wb_model_backend_poll(&gguf_backend, chunk, sizeof(chunk), &state)",
+    "int wb_app_model_ready(void)",
+    "int wb_app_model_complete(const char *task, char *out, size_t capacity)",
+    "model_load_worker",
+    "GGUF model loaded",
+):
+    assert required in ui, f"GGUF activation path missing: {required}"
+assert "wb_app_model_ready" in ui_header and "wb_app_model_complete" in ui_header
+
+# The pinned Garlic final ELF must include the cross-built llama.cpp archives.
+build_chat = (ROOT / "vendor" / "garlic-llm" / "build_chat.py").read_text(encoding="utf-8")
+for required in (
+    "WB_GGUF_LINK_ARGS = []",
+    "libworkbench_llama_backend.a",
+    "libworkbench_core.a",
+    "llama.cpp/src/libllama.a",
+    "llama.cpp/ggml/src/libggml-base.a",
+    '"--end-group", "-lc++"',
+):
+    assert required in build_chat, f"GGUF final-link integration missing: {required}"
+overlay = (ROOT / "scripts" / "apply_garlic_workbench.sh").read_text(encoding="utf-8")
+assert "workbench_llama_backend.h" in overlay and "workbench_model_backend.c" in overlay
 
 # Keep the PS4 HTTP downloader aligned with the OpenOrbis header contract.
 downloader = (ROOT / "src" / "ai" / "workbench_model_download_ps4.c").read_text(encoding="utf-8")
