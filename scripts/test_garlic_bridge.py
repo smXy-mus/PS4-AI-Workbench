@@ -106,6 +106,8 @@ for required in (
     "model_download_progress",
     "wb_model_download_cancel()",
     "wb_model_download_clear_cancel()",
+    "model_download_is_running(void)",
+    "pthread_mutex_lock(&model_download_lock)",
     "Press Square to cancel safely",
 ):
     assert required in ui, f"Model Manager UI missing: {required}"
