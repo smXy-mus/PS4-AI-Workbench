@@ -87,6 +87,6 @@ model bytes, a runtime reserve, and a per-token KV-cache reserve under a
 restarting the application.
 
 This is a first GGUF chat path, not yet full workspace-agent parity: GGUF
-tool-call dispatch is not implemented, so file read/edit proposals still use
-the legacy Garlic agent path when that legacy model is available. Console
-inference, cancellation, and memory behaviour still require real-device tests.
+tool-call dispatch is not implemented, so file read/edit proposals are not
+available in the GGUF-first build yet. Console inference, cancellation, and
+memory behaviour still require real-device tests.
