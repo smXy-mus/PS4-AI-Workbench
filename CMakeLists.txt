@@ -51,6 +51,12 @@ if(LLAMA_CPP_SOURCE_DIR)
   WB_LLAMA_CPP_PIN="7bbd213072979b31829186d401fdfd8bd917e655")
  add_executable(workbench_llama_backend_smoke tests/workbench_llama_backend_smoke.cpp)
  target_link_libraries(workbench_llama_backend_smoke PRIVATE workbench_llama_backend workbench_core)
+ # OpenOrbis applications are linked with their own crt/link.x entry point.
+ # This smoke target is only a relocatable link check, so do not request the
+ # host/FreeBSD crt1.o startup objects or a final executable entry point.
+ if(CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
+  target_link_options(workbench_llama_backend_smoke PRIVATE -nostdlib -Wl,-r)
+ endif()
 endif()
 include(CTest)
 if(BUILD_TESTING)
