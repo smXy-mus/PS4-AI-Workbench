@@ -20,15 +20,8 @@ if [[ ! -s "$ROOT/vendor/curl/include/curl/curl.h" ]]; then
 fi
 mkdir -p "$CHAT/curl"
 cp "$ROOT/vendor/curl/include/curl/"*.h "$CHAT/curl/"
-CURLBUILD_HEADER="$ROOT/build/llama-ps4/curl/include/curl/curlbuild.h"
-if [[ ! -s "$CURLBUILD_HEADER" ]]; then
-  CURLBUILD_HEADER="$(find "$ROOT/build/llama-ps4/curl" -name curlbuild.h -type f -print -quit)"
-fi
-if [[ -z "$CURLBUILD_HEADER" || ! -s "$CURLBUILD_HEADER" ]]; then
-  echo "Generated curlbuild.h is missing. Build/configure pinned curl first." >&2
-  exit 4
-fi
-cp "$CURLBUILD_HEADER" "$CHAT/curl/curlbuild.h"
+# curl public API headers do not require a generated platform header.
+
 
 # Add the transport archives to Garlic's final PS4 ELF link.
 python3 - "$UPSTREAM/build_chat.py" <<'PY3'
