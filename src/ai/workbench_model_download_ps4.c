@@ -24,6 +24,36 @@ static int g_last_http_errno;
 static pthread_mutex_t g_cancel_lock=PTHREAD_MUTEX_INITIALIZER;
 static int g_cancel_requested;
 static int download_cancelled(void){int value;pthread_mutex_lock(&g_cancel_lock);value=g_cancel_requested;pthread_mutex_unlock(&g_cancel_lock);return value;}
+#define WB_CA_BUNDLE_PATH "/app0/assets/cacert.pem"
+#define WB_CA_MAX_BYTES (1024u*1024u)
+#define WB_CA_MAX_CERTS 256u
+static char *g_ca_bundle;
+static SslPem g_ca_pem[WB_CA_MAX_CERTS];
+static SslPem *g_ca_refs[WB_CA_MAX_CERTS];
+static int g_ca_bundle_loaded;
+static int load_https_ca_bundle(void){
+ static const char begin_marker[]="-----BEGIN CERTIFICATE-----";
+ static const char end_marker[]="-----END CERTIFICATE-----";
+ FILE *fp;long file_size;size_t got,count=0;char *cursor,*begin,*end,*after;int native_result;
+ if(g_ca_bundle_loaded)return 0;
+ fp=fopen(WB_CA_BUNDLE_PATH,"rb");if(!fp)return -7;
+ if(fseek(fp,0,SEEK_END)!=0||(file_size=ftell(fp))<=0||(unsigned long)file_size>WB_CA_MAX_BYTES||fseek(fp,0,SEEK_SET)!=0){fclose(fp);return -8;}
+ g_ca_bundle=(char*)malloc((size_t)file_size+1u);if(!g_ca_bundle){fclose(fp);return -8;}
+ got=fread(g_ca_bundle,1,(size_t)file_size,fp);
+ if(fclose(fp)!=0||got!=(size_t)file_size){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
+ g_ca_bundle[file_size]='\\0';cursor=g_ca_bundle;
+ while((begin=strstr(cursor,begin_marker))!=NULL){
+  if(count>=WB_CA_MAX_CERTS){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
+  end=strstr(begin+sizeof(begin_marker)-1u,end_marker);if(!end){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
+  after=end+sizeof(end_marker)-1u;if(*after=='\\r')++after;if(*after=='\\n')++after;
+  g_ca_pem[count].ptr=begin;g_ca_pem[count].size=(size_t)(after-begin);
+  g_ca_refs[count]=&g_ca_pem[count];++count;cursor=after;
+ }
+ if(count==0||strstr(g_ca_bundle,end_marker)!=NULL){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
+ native_result=sceHttpsLoadCert(g_http_ctx,(int32_t)count,g_ca_refs,NULL,NULL);
+ if(native_result<0){g_last_http_errno=native_result;return -270000000-(native_result&0x00ffffff);}
+ g_ca_bundle_loaded=1;return 0;
+}
 void wb_model_download_cancel(void){pthread_mutex_lock(&g_cancel_lock);g_cancel_requested=1;pthread_mutex_unlock(&g_cancel_lock);}
 void wb_model_download_clear_cancel(void){pthread_mutex_lock(&g_cancel_lock);g_cancel_requested=0;pthread_mutex_unlock(&g_cancel_lock);}
 static int http_initialize(void){
@@ -32,7 +62,7 @@ static int http_initialize(void){
  if(sceNetInit()<0)return -1;
  g_net_pool=sceNetPoolCreate("wbModelNet",WB_NET_POOL_SIZE,0);if(g_net_pool<0)return -1;
  g_ssl_ctx=sceSslInit(SSL_POOLSIZE);if(g_ssl_ctx<0)return -1;
- g_http_ctx=sceHttpInit(g_net_pool,g_ssl_ctx,LIBHTTP_POOLSIZE);return g_http_ctx<0?-1:0;
+ g_http_ctx=sceHttpInit(g_net_pool,g_ssl_ctx,LIBHTTP_POOLSIZE);if(g_http_ctx<0)return -1;return load_https_ca_bundle();
 }
 static int safe_filename(const char*n){const char*p;if(!n||!*n||strstr(n,"..")||strchr(n,'/')||strchr(n,'\\')||strlen(n)>120)return 0;for(p=n;*p;++p)if((unsigned char)*p<32)return 0;return 1;}
 static void close_request(int r,int c,int t){if(r>0)(void)sceHttpDeleteRequest(r);if(c>0)(void)sceHttpDeleteConnection(c);if(t>0)(void)sceHttpDeleteTemplate(t);}
@@ -71,7 +101,7 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  if(expected_size&&existing>expected_size){if(unlink(part_path)!=0)return -3;existing=0;}
  if(existing==expected_size&&expected_size&&verify_file(part_path,expected_size,expected_sha256)==0){if(rename(part_path,final_path)==0)return 0;return -3;}
  if(download_cancelled())return -5;
- if(http_initialize()!=0)return -2;
+ {int init_result=http_initialize();if(init_result!=0)return init_result==-1?-2:init_result;}
  buffer=(uint8_t*)malloc(WB_DOWNLOAD_CHUNK);if(!buffer)return -6;
  tpl=sceHttpCreateTemplate(g_http_ctx,WB_HTTP_AGENT,ORBIS_HTTP_VERSION_1_1,1);
  if(tpl<0){result=-21;goto done;}
