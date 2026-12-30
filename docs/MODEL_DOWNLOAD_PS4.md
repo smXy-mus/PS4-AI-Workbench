@@ -1,54 +1,20 @@
-# PS4 model download slice
+# PS4 model downloads
 
-The branch contains a native HTTPS downloader in
-src/ai/workbench_model_download_ps4.c. It is compiled into the Garlic overlay
-and linked with SceHttp / SceSsl, but it is not yet exposed in the UI.
+The built-in catalog pins two GGUF artifacts to immutable Hugging Face revisions:
 
-## Implemented
+| Model | Exact file size | Quantization |
+|---|---:|---|
+| Qwen3-4B-Instruct-2507 | 2,497,278,784 bytes | Q4_K_M |
+| DeepSeek-Coder-6.7B-Instruct | 4,082,888,000 bytes | Q4_K_M |
 
-- Uses OpenOrbis SceNet, SceSsl, and SceHttp.
-- Accepts HTTPS URLs only and leaves platform TLS certificate verification on.
-- Writes opaque assets to /data/ai-workbench/models/<filename>.part.
-- Resumes with HTTP Range and appends only on HTTP 206; if the server returns
-  HTTP 200, it restarts rather than appending a second copy.
-- Checks an optional exact byte count, flushes and fsyncs the file, then
-  atomically renames it.
-- Exposes a byte-progress callback for a future Model Manager screen.
+The service entry point is `wb_model_download_catalog(model_id, progress, user)`. It uses HTTPS with platform certificate verification enabled, resumes partial transfers with HTTP Range, and stores files under `/data/ai-workbench/models`. A completed file is accepted only after exact-size validation, GGUF magic validation, and SHA-256 verification. A verified existing file is reused. Interrupted transfers retain their `.part` file.
 
-## Important Garlic compatibility finding
+Pinned artifact metadata:
+- Qwen revision `f2bcc9ea86abdd9e576d83e1c9e350ce7c893ebc`, SHA-256 `e0cf720a7bf6e7c1d48e47a8c09021787f2714c4e9a28bea9b4160d824976046`.
+- DeepSeek revision `a10eb4449281f900bac2ef11e5f12f5f15c2fe04`, SHA-256 `0ed96b7f16d0d35b1771473d75586c50ab4359d9a3c905366ae613912c89d890`.
 
-Garlic LLM 1.23 does not use GGUF as its runtime weight file. Its 27B model
-is loaded from a model folder containing bonsai-2.5-27b-t1.bin and model.idx;
-the folder is installed under /data/garlic/models/<folder>/. The documented
-payload is about 5.64 GiB. The 9B uses a different custom format and file layout.
+## Limits still open
 
-The public Hugging Face repository currently publishes complete Garlic PKG
-files (including the model) rather than a standalone 27B .bin file. The
-official 27B 1.23 package is about 6.8 GB. Its published SHA-256 is
-20fa5f4f2b16d8256fcd9c63a2fb250ff9965bb45a7d30f5e0dd797558724d0c.
-The package is not the same thing as a standalone model download.
+This is the native download/verification service layer, not yet a finished Model Manager screen. UI controls, visible progress, and cancellation are not wired. Hugging Face redirect/Xet delivery and interrupted-transfer recovery require live PS4 testing. The GGUF runtime adapter is separate; successful download does not prove either model can load on the console. DeepSeek 6.7B may exceed practical memory limits. Downloading both uses about 6.58 GB before runtime overhead.
 
-Therefore this downloader is deliberately format-agnostic: it no longer
-rejects Garlic's custom .bin file because it lacks the GGUF magic. However,
-it only stores a downloaded file in the Workbench asset directory. It does
-not extract the model from a PKG, create Garlic's required model folder or
-model.idx, validate the model's internal structure, or register it with the
-Garlic loader. Do not present it as a working Garlic model installer.
-
-## Not yet complete / not claimed
-
-- No pinned standalone model URL, exact file size, or SHA-256 for the 27B
-  .bin has been integrated.
-- No cryptographic digest validation; an exact byte count is not proof of
-  integrity.
-- No UI wiring, model-folder importer, model selection, or startup integration.
-- Redirect handling, HTTP 416 recovery, cancellation, retries/backoff, and
-  disk-space preflight still need work.
-- No live PS4 network or firmware 14.05 test has been run.
-
-## Upstream references
-
-- Garlic source and model-folder instructions:
-  https://github.com/leonardo-alegria/garlic-llm
-- Official model/package repository:
-  https://huggingface.co/garlic-llm/garlic-llm-ps4
+Garlic's bundled 27B model uses a different native format and cannot load these GGUF files.
