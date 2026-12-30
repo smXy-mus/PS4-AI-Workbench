@@ -103,7 +103,7 @@ for required in (
     "SetRow rows[3]",
     "wb_ui_settings_row_at(mouse_x, mouse_y, 3)",
     "int wb_app_model_ready(void)",
-    "int wb_app_model_complete(const char *task, char *out, size_t capacity)",
+    "int wb_app_model_complete(const char *task, char *out, size_t capacity,",
     "model_load_worker",
     "GGUF model loaded",
 ):
