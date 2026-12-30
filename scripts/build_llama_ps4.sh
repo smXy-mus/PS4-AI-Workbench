@@ -11,6 +11,7 @@ RANLIB="${PS4_RANLIB:-llvm-ranlib-18}"
 LLAMA_SOURCE="$(printenv LLAMA_CPP_SOURCE_DIR || printf '%s' "$ROOT/vendor/llama.cpp")"
 MBEDTLS_SOURCE="$(printenv MBEDTLS_SOURCE_DIR || printf '%s' "$ROOT/vendor/mbedtls")"
 CURL_SOURCE="$(printenv CURL_SOURCE_DIR || printf '%s' "$ROOT/vendor/curl")"
+EXPECTED_CURL_REV="57495c64871d18905a0941db9196ef90bafe9a29"
 BUILD="$ROOT/build/llama-ps4"
 WRAPPERS="$BUILD/wrappers"
 
@@ -23,6 +24,17 @@ if git -C "$LLAMA_SOURCE" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     fi
 else
     echo "llama.cpp must be a Git checkout at the pinned revision." >&2
+    exit 3
+fi
+
+if git -C "$CURL_SOURCE" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    ACTUAL_CURL_REV="$(git -C "$CURL_SOURCE" rev-parse HEAD)"
+    if [[ "$ACTUAL_CURL_REV" != "$EXPECTED_CURL_REV" ]]; then
+        echo "Wrong curl revision: expected $EXPECTED_CURL_REV, got $ACTUAL_CURL_REV" >&2
+        exit 3
+    fi
+else
+    echo "curl must be a Git checkout at the pinned revision." >&2
     exit 3
 fi
 
