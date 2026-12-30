@@ -21,6 +21,13 @@ jobs:
     steps:
       - name: Checkout Workbench
         uses: actions/checkout@v4
+      - name: Checkout pinned mbedTLS
+        uses: actions/checkout@v4
+        with:
+          repository: Mbed-TLS/mbedtls
+          ref: v3.6.2
+          path: vendor/mbedtls
+          submodules: recursive
       - name: Checkout pinned llama.cpp
         uses: actions/checkout@v4
         with:
