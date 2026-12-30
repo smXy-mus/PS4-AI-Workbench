@@ -34,10 +34,6 @@ typedef struct {
 
 #ifdef __cplusplus
 extern "C" {
-#ifdef __cplusplus
-}
-#endif
-
 #endif
 
 /* Parse one non-streaming OpenAI-compatible Garlic chat completion.
@@ -73,5 +69,9 @@ int wb_agent_execute_reply(const WbWorkspace *workspace, WbProposalStore *propos
                            const WbAgentReply *reply,
                            char *assistant_message, size_t assistant_capacity,
                            char *tool_message, size_t tool_capacity);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
