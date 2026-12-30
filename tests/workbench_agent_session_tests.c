@@ -29,6 +29,32 @@ static int mock_dispatch(void *opaque, const WbAgentReply *reply,
     snprintf(tool, tc, "{\"role\":\"tool\",\"tool_call_id\":\"call-1\",\"content\":\"staged\"}");
     return 1;
 }
+
+typedef struct { int calls; int dispatches; } LocalMock;
+static int local_transport(void *opaque, const char *request, char *response, size_t cap) {
+    LocalMock *m = (LocalMock *)opaque;
+    static const char *tool =
+        "{\"tool_call\":{\"name\":\"read_workspace_file\",\"arguments\":{\"path\":\"notes.txt\",\"max_bytes\":2048}}}";
+    static const char *answer = "{\"answer\":\"Read complete; proposal staged for review.\"}";
+    const char *reply;
+    assert(strstr(request, "\"model\":\"GGUF-local\""));
+    assert(strstr(request, "\"tools\":["));
+    reply = m->calls++ == 0 ? tool : answer;
+    return wb_agent_wrap_local_reply(reply, strlen(reply), response, cap);
+}
+static int local_dispatch(void *opaque, const WbAgentReply *reply,
+                          char *assistant, size_t ac, char *tool, size_t tc) {
+    LocalMock *m = (LocalMock *)opaque;
+    assert(reply->has_tool_calls && reply->call_count == 1);
+    assert(!strcmp(reply->calls[0].name, "read_workspace_file"));
+    assert(strstr(reply->calls[0].arguments, "\"max_bytes\":2048"));
+    ++m->dispatches;
+    return wb_agent_format_assistant_calls(reply, assistant, ac) &&
+           wb_agent_format_tool_result(reply->calls[0].id,
+               "{\"ok\":true,\"path\":\"notes.txt\",\"bytes\":12}",
+               tool, tc);
+}
+
 static int mock_cancel(void *opaque) {
     Mock *m=(Mock*)opaque;
     return m->cancel_after && m->calls >= m->cancel_after;
@@ -42,6 +68,20 @@ int main(void) {
     assert(wb_agent_session_run(&c,answer,sizeof(answer),&rounds)==WB_AGENT_SESSION_OK);
     assert(!strcmp(answer,"Proposal staged. Review it before applying."));
     assert(mock.calls==2 && mock.dispatches==1 && rounds==1);
+
+
+    /* Exercise the exact local GGUF envelope -> agent tool loop -> final answer path. */
+    {
+        LocalMock local = {0};
+        WbAgentSessionConfig local_config = {
+            local_transport, local_dispatch, NULL, &local, "GGUF-local",
+            "[{\"type\":\"function\",\"function\":{\"name\":\"read_workspace_file\"}}]",
+            "You are a local assistant.", "Inspect notes.txt and summarize it.", 256
+        };
+        assert(wb_agent_session_run(&local_config, answer, sizeof(answer), &rounds) == WB_AGENT_SESSION_OK);
+        assert(!strcmp(answer, "Read complete; proposal staged for review."));
+        assert(local.calls == 2 && local.dispatches == 1 && rounds == 1);
+    }
 
     /* General chat must work without a workspace or dispatcher. */
     memset(&mock,0,sizeof(mock));
