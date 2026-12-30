@@ -19,9 +19,11 @@
 #define WB_MODEL_DIR "/data/ai-workbench/models"
 #define WB_HTTP_AGENT "PS4-AI-Workbench/0.3"
 #define WB_DOWNLOAD_CHUNK (64u*1024u)
+#define WB_NET_POOL_SIZE (1024u*1024u)
 #define WB_CA_BUNDLE_PATH "/app0/assets/cacert.pem"
 
 static int g_last_http_errno;
+static int g_net_pool=-1;
 static char g_last_http_host[256];
 static pthread_mutex_t g_cancel_lock=PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t g_curl_lock=PTHREAD_MUTEX_INITIALIZER;
@@ -51,6 +53,8 @@ static int http_initialize(void){
  if(!g_net_initialized){
   if(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET)<0)return -1;
   if(sceNetInit()<0)return -1;
+  g_net_pool=sceNetPoolCreate("wbModelNet",WB_NET_POOL_SIZE,0);
+  if(g_net_pool<0)return -1;
   g_net_initialized=1;
  }
  pthread_mutex_lock(&g_curl_lock);
@@ -185,7 +189,11 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  if(verify_file(final_path,expected_size,expected_sha256)==0)return 0;
  if(stat(part_path,&st)==0&&st.st_size>0)existing=(uint64_t)st.st_size;
  if(expected_size&&existing>expected_size){if(unlink(part_path)!=0)return -3;existing=0;}
- if(existing==expected_size&&expected_size&&verify_file(part_path,expected_size,expected_sha256)==0){if(rename(part_path,final_path)==0)return 0;return -3;}
+ if(existing==expected_size&&expected_size){
+  if(verify_file(part_path,expected_size,expected_sha256)==0){if(rename(part_path,final_path)==0)return 0;return -3;}
+  if(unlink(part_path)!=0)return -3;
+  existing=0;
+ }
  if(download_cancelled())return -5;
  init_result=http_initialize();if(init_result!=0)return init_result;
  append=existing>0;
