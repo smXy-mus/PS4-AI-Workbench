@@ -74,9 +74,8 @@ for required in (
 for forbidden in ("sceNet", "sceHttp", "scePthread", "api_done(", "free(body)"):
     assert forbidden not in local, f"local adapter unexpectedly uses: {forbidden}"
 
-generation = function_body(api_run, "static int api_turn(")
-assert "api_local_cancelled_flag = 1" in generation
-assert "api_chat_step(produced + think_n)" in generation
+assert "api_local_cancelled_flag = 1" in job
+assert "api_chat_step(produced + think_n)" in job
 
 assert "wb_run_local_agent_task(wb_task)" in main
 assert "start_turn(wb_task)" not in main
