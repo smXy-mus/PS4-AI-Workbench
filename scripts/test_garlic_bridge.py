@@ -79,6 +79,11 @@ assert "api_chat_step(produced + think_n)" in job
 
 assert "wb_run_local_agent_task(wb_task)" in main
 assert "start_turn(wb_task)" not in main
+assert "wb_garlic_model_ready = 0;" in main
+assert "wb_app_toggle();" in main
+assert "api_set_model(\"GGUF · Model Manager\")" in main
+assert "engine_init(&eng" not in main
+assert "model_choose();" not in main
 assert "static void wb_run_local_agent_task(const char *task)" in api_run
 assert "wb_agent_session_run(&config, answer, sizeof(answer), &rounds)" in api_run
 assert "config.dispatch = (workspace && proposals) ? wb_local_agent_dispatch : NULL;" in api_run
