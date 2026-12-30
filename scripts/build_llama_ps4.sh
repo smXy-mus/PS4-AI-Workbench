@@ -10,6 +10,7 @@ AR="${PS4_AR:-llvm-ar-18}"
 RANLIB="${PS4_RANLIB:-llvm-ranlib-18}"
 LLAMA_SOURCE="$(printenv LLAMA_CPP_SOURCE_DIR || printf '%s' "$ROOT/vendor/llama.cpp")"
 MBEDTLS_SOURCE="$(printenv MBEDTLS_SOURCE_DIR || printf '%s' "$ROOT/vendor/mbedtls")"
+CURL_SOURCE="$(printenv CURL_SOURCE_DIR || printf '%s' "$ROOT/vendor/curl")"
 BUILD="$ROOT/build/llama-ps4"
 WRAPPERS="$BUILD/wrappers"
 
@@ -25,7 +26,7 @@ else
     exit 3
 fi
 
-for required in "$(command -v "$CC" || true)" "$(command -v "$CXX" || true)" "$(command -v "$AR" || true)" "$(command -v "$RANLIB" || true)" "$OO/include" "$OO/include/c++/v1" "$OO/lib" "$OO/link.x" "$LLAMA_SOURCE/CMakeLists.txt" "$MBEDTLS_SOURCE/CMakeLists.txt"; do
+for required in "$(command -v "$CC" || true)" "$(command -v "$CXX" || true)" "$(command -v "$AR" || true)" "$(command -v "$RANLIB" || true)" "$OO/include" "$OO/include/c++/v1" "$OO/lib" "$OO/link.x" "$LLAMA_SOURCE/CMakeLists.txt" "$MBEDTLS_SOURCE/CMakeLists.txt" "$CURL_SOURCE/CMakeLists.txt"; do
     if [[ ! -e "$required" ]]; then
         echo "Missing PS4 GGUF build prerequisite: $required" >&2
         exit 2
@@ -69,11 +70,12 @@ cmake -S "$ROOT" -B "$BUILD" \
     -DWB_PS4_SYSROOT="$OO" \
     -DLLAMA_CPP_SOURCE_DIR="$LLAMA_SOURCE" \
     -DMBEDTLS_SOURCE_DIR="$MBEDTLS_SOURCE" \
+    -DCURL_SOURCE_DIR="$CURL_SOURCE" \
     -DBUILD_TESTING=OFF \
     -DCMAKE_BUILD_TYPE=Release
 
 JOBS="$(printenv BUILD_JOBS || printf '2')"
 # Cross-compile the backend and compile the adapter probe. The final Garlic
 # package build is responsible for the platform-specific executable link.
-cmake --build "$BUILD" --parallel "$JOBS" --target workbench_llama_backend workbench_llama_backend_smoke workbench_mbedtls_transport
+cmake --build "$BUILD" --parallel "$JOBS" --target workbench_llama_backend workbench_llama_backend_smoke workbench_https_transport
 find "$BUILD" -type f \( -name '*.a' -o -name '*.o' \) -print | sort
