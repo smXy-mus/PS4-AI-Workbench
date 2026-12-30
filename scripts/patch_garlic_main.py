@@ -442,4 +442,44 @@ if "-lSceKeyboard" not in build_text:
 if "-lSceKeyboard" not in build_chat.read_text(encoding="utf-8"):
     raise SystemExit("libSceKeyboard linker dependency was not installed")
 
-print("Garlic Workbench uses the resident model through an in-process tool loop; USB keyboard imports link via libSceKeyboard.")
+# When the PS4 GGUF archives have been cross-built, link them into Garlic's
+# final ELF. The archive group resolves the backend <-> workbench_core symbols.
+build_text = build_chat.read_text(encoding="utf-8")
+link_anchor = 'def link_and_sign(objs, flex=FLEX_MIB, eboot="eboot.bin", stem="ps4ai"):'
+link_marker = "WB_GGUF_LINK_ARGS = []"
+if link_marker not in build_text:
+    gguf_setup = r"""
+# Workbench's optional in-process llama.cpp runtime (set by build_beta_pkg.sh).
+WB_GGUF_LINK_ARGS = []
+WB_GGUF_DIR = os.environ.get("WB_GGUF_LIB_DIR", "")
+if WB_GGUF_DIR:
+    gguf_archives = [
+        "libworkbench_llama_backend.a",
+        "libworkbench_core.a",
+        "llama.cpp/src/libllama.a",
+        "llama.cpp/ggml/src/libggml.a",
+        "llama.cpp/ggml/src/libggml-base.a",
+        "llama.cpp/ggml/src/libggml-cpu.a",
+    ]
+    missing = [name for name in gguf_archives if not os.path.isfile(os.path.join(WB_GGUF_DIR, name))]
+    if missing:
+        sys.exit("GGUF runtime archives missing: " + ", ".join(missing))
+    WB_GGUF_LINK_ARGS = ["--start-group"] + [
+        os.path.join(WB_GGUF_DIR, name) for name in gguf_archives
+    ] + ["--end-group", "-lc++", "-lc++abi", "-lunwind"]
+
+"""
+    if build_text.count(link_anchor) != 1:
+        raise SystemExit("Cannot safely locate Garlic link function for GGUF archives")
+    build_text = build_text.replace(link_anchor, gguf_setup + link_anchor, 1)
+old_link = '--strip-debug", *objs, *extra, "-L", b.OO / "lib", *LIBS, b.OO / "lib" / "crt1.o"'
+new_link = '--strip-debug", *objs, *extra, *WB_GGUF_LINK_ARGS, "-L", b.OO / "lib", *LIBS, b.OO / "lib" / "crt1.o"'
+if new_link not in build_text:
+    if build_text.count(old_link) != 1:
+        raise SystemExit("Cannot safely insert GGUF archives into Garlic's final link")
+    build_text = build_text.replace(old_link, new_link, 1)
+build_chat.write_text(build_text, encoding="utf-8")
+if "WB_GGUF_LINK_ARGS" not in build_chat.read_text(encoding="utf-8"):
+    raise SystemExit("GGUF archives were not added to Garlic's final linker command")
+
+print("Garlic Workbench uses in-process local inference; USB keyboard and optional GGUF archives are linked.")
