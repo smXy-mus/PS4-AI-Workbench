@@ -25,14 +25,14 @@ cp "$ROOT/vendor/curl/include/curl/"*.h "$CHAT/curl/"
 
 # Add the transport archives to Garlic's final PS4 ELF link.
 python3 - "$UPSTREAM/build_chat.py" <<'PY3'
-import os, pathlib, sys
+import os, pathlib, re, sys
 p = pathlib.Path(sys.argv[1])
 s = p.read_text(encoding="utf-8")
-marker = 'LIBS = ["-lc", "-lm", "-lkernel", "-lSceGnmDriver", "-lSceVideoOut", "-lScePad", "-lSceUserService", "-lSceSysmodule",\n        "-lSceImeDialog", "-lSceCommonDialog", "-lSceAudioIn", "-lSceAudioOut", "-lSceSystemService", "-lSceNet"]'
 if "WB_TRANSPORT_LIB_DIR" not in s:
-    if marker not in s:
+    match = re.search(r"(?m)^LIBS\s*=\s*\[.*?^\s*\]", s, re.S)
+    if not match:
         raise SystemExit("Cannot safely locate Garlic's final linker library list")
-    addition = marker + '''
+    addition = match.group(0) + '''
 TRANSPORT_LIB_DIR = pathlib.Path(os.environ.get("WB_TRANSPORT_LIB_DIR", ""))
 TRANSPORT_LIBS = [TRANSPORT_LIB_DIR / name for name in
                   ("libcurl.a", "libmbedtls.a", "libmbedx509.a", "libmbedcrypto.a")]
@@ -40,7 +40,7 @@ missing = [str(lib) for lib in TRANSPORT_LIBS if not lib.is_file()]
 if missing:
     raise SystemExit("Missing PS4 HTTPS transport archives: " + ", ".join(missing))
 LIBS += ["--start-group", *map(str, TRANSPORT_LIBS), "--end-group", "-lc", "-lm", "-lkernel", "-lSceNet"]'''
-    s = s.replace(marker, addition, 1)
+    s = s[:match.start()] + addition + s[match.end():]
     if "import pathlib" not in s:
         s = s.replace("import os\n", "import os\nimport pathlib\n", 1)
     p.write_text(s, encoding="utf-8")
