@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <orbis/Net.h>
 #include <orbis/Sysmodule.h>
-#include <curl/curl.h>
+#include "curl/curl.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -151,7 +151,7 @@ static int perform_transfer(const char *url,FILE *fp,uint64_t base,uint64_t expe
  WbModelDownloadProgress progress,void *user,uint64_t resume,long *http_status,uint64_t *written){
  CURL *curl;CURLcode rc;char *effective=NULL;WbCurlTransfer transfer;
  memset(&transfer,0,sizeof(transfer));
- transfer.file=fp;transfer.base=base;transfer.expected=expected;
+ transfer.file=fp;transfer.base=base;transfer.expected=resume?0:expected;
  transfer.progress=progress;transfer.user=user;
  curl=curl_easy_init();if(!curl)return -6;
  rc=configure_curl(curl,url,&transfer,resume);
