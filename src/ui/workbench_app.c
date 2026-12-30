@@ -1111,7 +1111,6 @@ void wb_app_draw(void) {
         else if (state == 2 && result == -13) snprintf(detail, sizeof(detail), "Download rejected: catalog SHA-256 must contain exactly 64 hexadecimal characters.\n\nNo network request was started.");
         else if (state == 2 && result == -14) snprintf(detail, sizeof(detail), "Download rejected: catalog entry is incomplete.");
         else if (state == 2) snprintf(detail, sizeof(detail), "Download failed (code %d).\n\nA partial file may be resumed. Check free storage and network connectivity.", result);
-        else
         else snprintf(detail, sizeof(detail), "Qwen: 2.50 GB · general assistant and coding\nDeepSeek Coder: 4.08 GB · coding specialist\n\nCross downloads with HTTPS + SHA-256. R1 loads the selected verified GGUF into the local inference runtime.");
         SetRow rows[3] = {
             {q->display_name, "Cross / double-click · download Qwen", NULL, SR_ACTION, 0},
