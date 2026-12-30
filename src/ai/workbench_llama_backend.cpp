@@ -11,6 +11,7 @@
 #include <new>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 #include <sys/stat.h>
 
@@ -152,7 +153,7 @@ void generation_worker(LlamaBackendState * state,
 
         char piece[4096];
         const int32_t piece_size = llama_token_to_piece(state->vocab, token,
-                                                        piece, sizeof(piece), 0, true);
+                                                        piece, static_cast<int32_t>(sizeof(piece)), 0, true);
         if (piece_size < 0 || static_cast<size_t>(piece_size) > sizeof(piece)) {
             failed = true;
             break;
@@ -204,7 +205,8 @@ int backend_initialize(void * opaque, const char * model_path,
     state->model = llama_model_load_from_file(model_path, model_params);
     if (!state->model) goto fail;
 
-    if (llama_model_has_encoder(state->model)) goto fail;
+    if (llama_model_has_encoder(state->model) ||
+        !llama_model_has_decoder(state->model)) goto fail;
     state->vocab = llama_model_get_vocab(state->model);
     if (!state->vocab) goto fail;
 
@@ -360,7 +362,12 @@ int backend_poll(void * opaque, char * output, size_t capacity,
     {
         std::lock_guard<std::mutex> lock(state->mutex);
         const size_t remaining = state->output.size() - state->output_offset;
-        const size_t count = std::min(remaining, capacity - 1);
+        size_t count = std::min(remaining, capacity - 1);
+        if (count < remaining) {
+            while (count > 0 &&
+                   (static_cast<unsigned char>(state->output[state->output_offset + count]) & 0xC0u) == 0x80u)
+                --count;
+        }
         if (count) {
             std::memcpy(output, state->output.data() + state->output_offset, count);
             output[count] = '\0';
