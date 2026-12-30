@@ -29,3 +29,8 @@ For workspace editing, open **Workspace** first. Put the text files to work on u
 The current file-tool limit is 64 KiB per text file. Binary files and larger files are not passed as text; the assistant must explain that limit rather than fabricate file contents. The proposal queue is bounded and changes remain staged until explicit user approval.
 
 **Important:** the Qwen and DeepSeek entries are GGUF artifacts. The app now contains a llama.cpp GGUF backend and a Model Manager load path that verifies the downloaded file before loading it. However, no successful model download, GGUF load, or inference has yet been verified on a physical PS4; treat this path as experimental until tested on the target console. The file-editing tool loop is connected to the local GGUF agent path, but model tool-call compliance still requires real-model testing.
+
+
+## TLS transport migration status
+
+The native Orbis HTTPS path has been confirmed on a physical PS4 to fail during cipher-suite negotiation with `huggingface.co` (`0x80951D8A`). The next transport is being migrated to a bundled, pinned mbedTLS stack rather than disabling TLS checks. This commit adds a reproducible PS4 cross-build of mbedTLS 3.6.2 as the first migration stage. It does **not** yet switch model downloads to mbedTLS: the HTTP transport, redirect handling, Range resume, certificate verification, and SHA-256 checks must be integrated and tested before a replacement PKG is considered ready.
