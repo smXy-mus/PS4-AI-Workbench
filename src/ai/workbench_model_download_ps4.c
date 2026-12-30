@@ -125,15 +125,8 @@ int wb_model_download_https(const char *url, const char *filename,
     fp = NULL;
 
     if (expected_size && received != expected_size) goto cleanup;
-    {
-        FILE *check = fopen(part_path, "rb");
-        unsigned char magic[4];
-        size_t n;
-        if (!check) goto cleanup;
-        n = fread(magic, 1, sizeof(magic), check);
-        fclose(check);
-        if (n != 4 || memcmp(magic, "GGUF", 4) != 0) goto cleanup;
-    }
+    /* Garlic uses a native .bin format, not GGUF. Keep this downloader opaque. */
+    if (received == 0) goto cleanup;
     if (rename(part_path, final_path) != 0) goto cleanup;
     result = 0;
 
