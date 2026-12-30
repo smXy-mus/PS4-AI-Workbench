@@ -564,13 +564,19 @@ int wb_agent_parse_messages(const char *json, WbAgentChatMessage *messages,
         } else if (!strcmp(role_text, "assistant") && content.type == 'p' &&
                    content.end - content.start == 4 &&
                    !memcmp(items.p + content.start, "null", 4)) {
-            Value calls;
-            /* Tool-call assistant messages have null content; retain a short
-             * assistant marker because llama's chat ABI has no tool_calls field. */
+            Value calls, call, fn, name;
+            char tool_name[WB_AGENT_TOOL_NAME_MAX];
+            /* llama's chat ABI has no tool_calls field, so preserve the tool
+             * name as assistant text and let the following tool result carry data. */
             if (!object_get(&items, item, "tool_calls", &calls) || calls.type != 'a' ||
-                array_empty(&items, calls) || array_has_second(&items, calls)) return 0;
-            snprintf(messages[count].content, sizeof(messages[count].content),
-                     "%s", "[assistant requested a workspace tool]");
+                array_empty(&items, calls) || array_has_second(&items, calls) ||
+                !array_first(&items, calls, &call) || call.type != 'o' ||
+                !object_get(&items, call, "function", &fn) || fn.type != 'o' ||
+                !object_get(&items, fn, "name", &name) ||
+                !copy_string(&items, name, tool_name, sizeof(tool_name), 0)) return 0;
+            if (snprintf(messages[count].content, sizeof(messages[count].content),
+                         "[assistant requested workspace tool: %s]", tool_name) >=
+                (int)sizeof(messages[count].content)) return 0;
         } else return 0;
         if (strcmp(role_text, "system") && strcmp(role_text, "user") &&
             strcmp(role_text, "assistant") && strcmp(role_text, "tool")) return 0;
