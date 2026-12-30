@@ -6,6 +6,8 @@
 #include "workbench_input_ps4.h"
 #include "workbench_model_catalog.h"
 #include "workbench_model_download_ps4.h"
+#include "workbench_llama_backend.h"
+#include "workbench_agent_protocol.h"
 
 #include <pthread.h>
 
@@ -73,6 +75,126 @@ static int model_download_result;
 static uint64_t model_download_received;
 static uint64_t model_download_total;
 static char model_download_id[WB_MODEL_ID_MAX];
+
+static WbModelBackend gguf_backend;
+static pthread_t model_load_thread;
+static int model_load_state; /* 0 idle, 1 loading, 2 ready, 3 failed */
+static int model_load_result;
+static char model_load_id[WB_MODEL_ID_MAX];
+static char active_model_id[WB_MODEL_ID_MAX];
+static pthread_mutex_t model_load_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static void *model_load_worker(void *unused) {
+    char path[256];
+    const WbModelCatalogEntry *model;
+    WbModelResult result;
+    (void)unused;
+    model = wb_model_catalog_find(model_load_id);
+    if (!model || snprintf(path, sizeof(path), "/data/ai-workbench/models/%s",
+                           model->filename) >= (int)sizeof(path)) {
+        result = WB_MODEL_INVALID_ARGUMENT;
+    } else {
+        result = wb_model_backend_initialize_llama(&gguf_backend, path, NULL);
+    }
+    pthread_mutex_lock(&model_load_lock);
+    model_load_result = (int)result;
+    if (result == WB_MODEL_OK) {
+        snprintf(active_model_id, sizeof(active_model_id), "%s", model_load_id);
+        model_load_state = 2;
+    } else {
+        model_load_state = 3;
+    }
+    pthread_mutex_unlock(&model_load_lock);
+    return NULL;
+}
+
+static void model_load_start(void) {
+    const WbModelCatalogEntry *model = wb_model_catalog_get((size_t)model_selected);
+    if (!model) { toast = "Unknown model"; return; }
+    pthread_mutex_lock(&model_load_lock);
+    if (model_load_state == 1) {
+        pthread_mutex_unlock(&model_load_lock);
+        toast = "Model loading is already running";
+        return;
+    }
+    if (gguf_backend.initialized) {
+        pthread_mutex_unlock(&model_load_lock);
+        toast = "A GGUF model is already active; restart the app to switch models";
+        return;
+    }
+    snprintf(model_load_id, sizeof(model_load_id), "%s", model->id);
+    model_load_state = 1;
+    model_load_result = -999;
+    pthread_mutex_unlock(&model_load_lock);
+    if (pthread_create(&model_load_thread, NULL, model_load_worker, NULL) != 0) {
+        pthread_mutex_lock(&model_load_lock);
+        model_load_state = 3;
+        model_load_result = (int)WB_MODEL_BACKEND_ERROR;
+        pthread_mutex_unlock(&model_load_lock);
+        toast = "Could not start model loader";
+        return;
+    }
+    toast = "GGUF model loading started";
+}
+
+static void model_load_collect(void) {
+    int state;
+    pthread_mutex_lock(&model_load_lock);
+    state = model_load_state;
+    pthread_mutex_unlock(&model_load_lock);
+    if (state == 2 || state == 3) {
+        (void)pthread_join(model_load_thread, NULL);
+        toast = state == 2 ? "GGUF model loaded · chat now uses this model" :
+                             "GGUF model load failed · check file and memory";
+    }
+}
+
+int wb_app_model_ready(void) {
+    int ready;
+    pthread_mutex_lock(&model_load_lock);
+    ready = model_load_state == 2 && gguf_backend.initialized;
+    pthread_mutex_unlock(&model_load_lock);
+    return ready;
+}
+
+int wb_app_model_complete(const char *task, char *out, size_t capacity) {
+    static const char system_prompt[] =
+        "You are the offline assistant inside PS4 AI Workbench. Answer general questions, "
+        "explain concepts, and help with code and writing. You are running locally from a GGUF model. "
+        "Do not claim to have read or changed workspace files; file tools are not enabled in this mode.";
+    char messages[8192];
+    char chunk[1024];
+    size_t used = 0;
+    WbModelCompletionRequest request;
+    WbModelPollState state = WB_MODEL_POLL_PENDING;
+    if (!task || !task[0] || !out || capacity < 2 || !wb_app_model_ready()) return 0;
+    out[0] = '\0';
+    if (!wb_agent_format_initial_messages(system_prompt, task, messages, sizeof(messages))) return 0;
+    request.messages_json = messages;
+    request.tools_json = "[]";
+    request.max_tokens = 512;
+    if (wb_model_backend_begin(&gguf_backend, &request) != WB_MODEL_OK) return 0;
+    while (state == WB_MODEL_POLL_PENDING) {
+        chunk[0] = '\0';
+        if (wb_model_backend_poll(&gguf_backend, chunk, sizeof(chunk), &state) != WB_MODEL_OK) {
+            out[0] = '\0';
+            return 0;
+        }
+        if (chunk[0]) {
+            size_t n = strlen(chunk);
+            if (n >= capacity - used) {
+                (void)wb_model_backend_cancel(&gguf_backend);
+                out[0] = '\0';
+                return 0;
+            }
+            memcpy(out + used, chunk, n);
+            used += n;
+            out[used] = '\0';
+        }
+        if (state == WB_MODEL_POLL_PENDING) usleep(10000);
+    }
+    return state == WB_MODEL_POLL_COMPLETE && used > 0;
+}
 
 static void model_download_progress(uint64_t received, uint64_t total, void *unused) {
     (void)unused;
@@ -718,6 +840,12 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         if (pressed & WB_INPUT_DOWN) { if (model_selected < 1) ++model_selected; return; }
         if ((pressed & 0x00000040u) && model_download_is_running()) { wb_model_download_cancel(); toast = "Cancellation requested · keeping partial download"; return; }
         if (pressed & WB_INPUT_CROSS) { model_download_start(); return; }
+        if (pressed & 0x00000100u) {
+            if (model_download_is_running()) { toast = "Wait for the download to finish"; return; }
+            model_load_collect();
+            model_load_start();
+            return;
+        }
         if (pressed & 0x00000004u) { active = 0; return; }
         return;
     }
@@ -780,9 +908,19 @@ void wb_app_draw(void) {
         received = model_download_received; total = model_download_total;
         state = model_download_state; result = model_download_result;
         pthread_mutex_unlock(&model_download_lock);
-        if (state == 1 && total) snprintf(detail, sizeof(detail), "Downloading %s\n%llu / %llu bytes · %llu%%\n\nKeep the console powered on. Download runs in the background. Press Square to cancel safely.", model_download_id, (unsigned long long)received, (unsigned long long)total, (unsigned long long)((received * 100u) / total));
-        else if (state == 2) snprintf(detail, sizeof(detail), "%s\nResult code: %d\n\nVerified files are stored under /data/ai-workbench/models/. Downloads are not yet connected to a GGUF inference runtime.", result == 0 ? "Download verified successfully." : "Download failed; a partial file may be resumed.", result);
-        else snprintf(detail, sizeof(detail), "Qwen: 2.50 GB · general assistant and coding\nDeepSeek Coder: 4.08 GB · coding specialist\n\nSelect a model and press Cross to download. HTTPS + SHA-256 verification. Only one download at a time.");
+        int load_state, load_result;
+        char active_id[WB_MODEL_ID_MAX];
+        pthread_mutex_lock(&model_load_lock);
+        load_state = model_load_state;
+        load_result = model_load_result;
+        snprintf(active_id, sizeof(active_id), "%s", active_model_id);
+        pthread_mutex_unlock(&model_load_lock);
+        if (load_state == 1) snprintf(detail, sizeof(detail), "Loading GGUF model %s\nThis may take a while. Keep the console powered on.", model_load_id);
+        else if (load_state == 2) snprintf(detail, sizeof(detail), "ACTIVE GGUF MODEL: %s\nResult: loaded successfully. Chat uses this local CPU model.\n\nModel switching requires an app restart for now.", active_id);
+        else if (load_state == 3) snprintf(detail, sizeof(detail), "GGUF model load failed (code %d).\nCheck that the verified file exists and that enough memory is available.", load_result);
+        else if (state == 1 && total) snprintf(detail, sizeof(detail), "Downloading %s\n%llu / %llu bytes · %llu%%\n\nKeep the console powered on. Press Square to cancel safely. After download, press R1 to load the GGUF model.", model_download_id, (unsigned long long)received, (unsigned long long)total, (unsigned long long)((received * 100u) / total));
+        else if (state == 2) snprintf(detail, sizeof(detail), "%s\nResult code: %d\n\nVerified GGUF files are stored under /data/ai-workbench/models/. Press R1 to load the selected model.", result == 0 ? "Download verified successfully." : "Download failed; a partial file may be resumed.", result);
+        else snprintf(detail, sizeof(detail), "Qwen: 2.50 GB · general assistant and coding\nDeepSeek Coder: 4.08 GB · coding specialist\n\nCross downloads with HTTPS + SHA-256. R1 loads the selected verified GGUF into the local inference runtime.");
         SetRow rows[2] = {{q->display_name, "Q4_K_M · 2.50 GB · general + coding", NULL, SR_ACTION, 0},
                           {d->display_name, "Q4_K_M · 4.08 GB · coding", NULL, SR_ACTION, 0}};
         draw_settings_page("Model Manager", "Pinned offline model downloads · Circle back", rows, 2, model_selected, detail, toast, toast ? 1.0f : 0.0f);
