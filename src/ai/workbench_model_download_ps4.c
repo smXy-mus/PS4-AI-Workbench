@@ -78,7 +78,7 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  conn=sceHttpCreateConnectionWithURL(tpl,url,1);if(conn<0){result=-22;goto done;}
  req=sceHttpCreateRequestWithURL(conn,ORBIS_METHOD_GET,url,0);if(req<0){result=-23;goto done;}
  if(existing){snprintf(range,sizeof(range),"bytes=%llu-",(unsigned long long)existing);if(sceHttpAddRequestHeader(req,"Range",range,0)<0){result=-24;goto done;}}
- {int send_result=sceHttpSendRequest(req,NULL,0);if(send_result<0){result=-250000000-(send_result&0x00ffffff);goto done;}}if(sceHttpGetStatusCode(req,&status)<0){result=-26;goto done;}
+ {int send_result=sceHttpSendRequest(req,NULL,0);if(send_result<0){int last_errno=0;int errno_result=sceHttpGetLastErrno(req,&last_errno);if(errno_result>=0)result=-260000000-(last_errno&0x00ffffff);else result=-250000000-(send_result&0x00ffffff);goto done;}}if(sceHttpGetStatusCode(req,&status)<0){result=-26;goto done;}
  if(download_cancelled()){result=-5;goto done;}
  if(existing&&status==206)append=1;else if(status==200){existing=0;append=0;}else {result=-1000-status;goto done;}
  if(sceHttpGetResponseContentLength(req,&len_type,&content_length)==0&&len_type==ORBIS_HTTP_CONTENTLEN_EXIST)total=(uint64_t)content_length+(append?existing:0);
