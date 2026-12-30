@@ -304,10 +304,10 @@ int backend_begin(void * opaque, const WbModelCompletionRequest * request) {
     const char * tools_json = request->tools_json ? request->tools_json : "[]";
     if (std::strlen(tools_json) > 65536u || tools_json[0] != '[') return -1;
 
-    WbAgentChatMessage parsed[WB_AGENT_CHAT_MESSAGE_MAX] = {};
+    std::vector<WbAgentChatMessage> parsed(WB_AGENT_CHAT_MESSAGE_MAX);
     size_t message_count = 0;
-    if (!wb_agent_parse_messages(request->messages_json, parsed,
-                                 WB_AGENT_CHAT_MESSAGE_MAX, &message_count))
+    if (!wb_agent_parse_messages(request->messages_json, parsed.data(),
+                                 parsed.size(), &message_count))
         return -1;
 
     const char * chat_template = llama_model_chat_template(state->model, nullptr);
