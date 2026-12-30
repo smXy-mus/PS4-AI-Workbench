@@ -67,3 +67,26 @@ This is a link-level smoke check only. The executable is not the Garlic
 application, is not a signed PS4 PKG, and does not load a real GGUF model.
 A console launch and real-model inference test are still required before
 calling the GGUF runtime integrated or usable.
+
+
+## Model Manager activation path
+
+The Workbench UI now owns one GGUF backend instance. In Model Manager, Cross
+downloads the selected catalog entry and verifies its SHA-256; R1 loads that
+verified file from `/data/ai-workbench/models/` on a worker thread. Once
+loading succeeds, new Workbench chat tasks use llama.cpp CPU inference rather
+than Garlic's proprietary model. The application boots directly into Workbench
+and no longer requires legacy Garlic model weights or its tokenizer to reach
+Model Manager.
+
+The initial PS4 memory presets are 2048 context tokens for the smaller Qwen
+general model and 1024 for the larger DeepSeek coding model. The smaller
+DeepSeek context is intentional: the backend's preflight estimate includes
+model bytes, a runtime reserve, and a per-token KV-cache reserve under a
+5-GiB admission budget. The active model cannot yet be switched without
+restarting the application.
+
+This is a first GGUF chat path, not yet full workspace-agent parity: GGUF
+tool-call dispatch is not implemented, so file read/edit proposals still use
+the legacy Garlic agent path when that legacy model is available. Console
+inference, cancellation, and memory behaviour still require real-device tests.
