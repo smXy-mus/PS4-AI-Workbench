@@ -1105,7 +1105,13 @@ void wb_app_draw(void) {
         else if (load_state == 1) snprintf(detail, sizeof(detail), "Loading GGUF model %s\nThis may take a while. Keep the console powered on.", model_load_id);
         else if (load_state == 2) snprintf(detail, sizeof(detail), "ACTIVE GGUF MODEL: %s\nResult: loaded successfully. Chat uses this local CPU model.\n\nModel switching requires an app restart for now.", active_id);
         else if (load_state == 3) snprintf(detail, sizeof(detail), "GGUF model load failed (code %d).\nCheck that the verified file exists and that enough memory is available.", load_result);
-        else if (state == 2) snprintf(detail, sizeof(detail), "%s\nResult code: %d\n\nVerified GGUF files are stored under /data/ai-workbench/models/. Use Load selected GGUF to activate.", result == 0 ? "Download verified successfully." : "Download failed; a partial file may be resumed.", result);
+        else if (state == 2 && result == 0) snprintf(detail, sizeof(detail), "Download verified successfully.\n\nThe GGUF file passed size, magic and SHA-256 checks. Use Load selected GGUF to activate.");
+        else if (state == 2 && result == -11) snprintf(detail, sizeof(detail), "Download rejected: catalog URL is missing or is not HTTPS.\n\nThis is a package/catalog validation error, not a network timeout.");
+        else if (state == 2 && result == -12) snprintf(detail, sizeof(detail), "Download rejected: unsafe or invalid catalog filename.\n\nNo network request was started.");
+        else if (state == 2 && result == -13) snprintf(detail, sizeof(detail), "Download rejected: catalog SHA-256 must contain exactly 64 hexadecimal characters.\n\nNo network request was started.");
+        else if (state == 2 && result == -14) snprintf(detail, sizeof(detail), "Download rejected: catalog entry is incomplete.");
+        else if (state == 2) snprintf(detail, sizeof(detail), "Download failed (code %d).\n\nA partial file may be resumed. Check free storage and network connectivity.", result);
+        else
         else snprintf(detail, sizeof(detail), "Qwen: 2.50 GB · general assistant and coding\nDeepSeek Coder: 4.08 GB · coding specialist\n\nCross downloads with HTTPS + SHA-256. R1 loads the selected verified GGUF into the local inference runtime.");
         SetRow rows[3] = {
             {q->display_name, "Cross / double-click · download Qwen", NULL, SR_ACTION, 0},
