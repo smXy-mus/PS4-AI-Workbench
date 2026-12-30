@@ -127,7 +127,7 @@ static void model_download_collect(void) {
     if (state == 2) {
         (void)pthread_join(model_download_thread, NULL);
         pthread_mutex_lock(&model_download_lock);
-        model_download_state = result == 0 ? 0 : 0;
+        model_download_state = 0;
         pthread_mutex_unlock(&model_download_lock);
         toast = result == 0 ? "Model downloaded and SHA-256 verified" : "Download failed; partial file retained for retry";
     }
@@ -644,6 +644,7 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
                 toast = "Workspace opened · Ctrl+E returns to assistant";
             } else if (row == 2) {
                 model_manager_open = 1;
+                assistant_home = 0;
                 model_selected = 0;
                 toast = "Choose Qwen or DeepSeek and press Cross";
             }
