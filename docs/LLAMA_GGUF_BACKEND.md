@@ -54,3 +54,16 @@ The source revision must be ggml-org/llama.cpp@7bbd213072979b31829186d401fdfd8bd
 - Context/thread/memory options are currently fixed defaults; runtime options are not parsed yet.
 
 Do not describe Qwen or DeepSeek as active models until the selected GGUF is loaded by this backend and the console test gates pass.
+
+
+## PS4 link smoke artifact
+
+The PS4 cross-build now builds both `workbench_llama_backend` and the
+`workbench_llama_backend_smoke` executable. The latter forces the PS4 linker
+to resolve the backend's C++ runtime and the llama.cpp/ggml static-library
+dependency chain; the workflow publishes it alongside the archives.
+
+This is a link-level smoke check only. The executable is not the Garlic
+application, is not a signed PS4 PKG, and does not load a real GGUF model.
+A console launch and real-model inference test are still required before
+calling the GGUF runtime integrated or usable.
