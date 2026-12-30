@@ -4,7 +4,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TOOLCHAIN="$(printenv GARLIC_TOOLCHAIN || printf '%s' "$ROOT/toolchain")"
 OO="$TOOLCHAIN/OpenOrbis/PS4Toolchain"
-ZIG="$TOOLCHAIN/zig/zig"
+CC="${PS4_CLANG:-clang-18}"
+CXX="${PS4_CLANGXX:-clang++-18}"
+AR="${PS4_AR:-llvm-ar-18}"
+RANLIB="${PS4_RANLIB:-llvm-ranlib-18}"
 LLAMA_SOURCE="$(printenv LLAMA_CPP_SOURCE_DIR || printf '%s' "$ROOT/vendor/llama.cpp")"
 BUILD="$ROOT/build/llama-ps4"
 WRAPPERS="$BUILD/wrappers"
@@ -21,7 +24,7 @@ else
     exit 3
 fi
 
-for required in "$ZIG" "$OO/include" "$OO/lib" "$OO/link.x" "$LLAMA_SOURCE/CMakeLists.txt"; do
+for required in "$(command -v "$CC" || true)" "$(command -v "$CXX" || true)" "$(command -v "$AR" || true)" "$(command -v "$RANLIB" || true)" "$OO/include" "$OO/include/c++/v1" "$OO/lib" "$OO/link.x" "$LLAMA_SOURCE/CMakeLists.txt"; do
     if [[ ! -e "$required" ]]; then
         echo "Missing PS4 GGUF build prerequisite: $required" >&2
         exit 2
@@ -29,30 +32,30 @@ for required in "$ZIG" "$OO/include" "$OO/lib" "$OO/link.x" "$LLAMA_SOURCE/CMake
 done
 
 mkdir -p "$WRAPPERS"
-cat > "$WRAPPERS/zig-cc" <<EOF
+cat > "$WRAPPERS/ps4-cc" <<EOF
 #!/usr/bin/env sh
-exec "$ZIG" cc -target x86_64-freebsd-none -march=btver2 -O2 -fPIC -funwind-tables -fno-stack-protector -fshort-wchar -nostdinc -isystem "$OO/include" "\$@"
+exec "$CC" --target=x86_64-pc-freebsd12-elf -O2 -fPIC -funwind-tables -fno-stack-protector -fshort-wchar -isysroot "$OO" -isystem "$OO/include" "\$@"
 EOF
-cat > "$WRAPPERS/zig-cxx" <<EOF
+cat > "$WRAPPERS/ps4-cxx" <<EOF
 #!/usr/bin/env sh
-exec "$ZIG" c++ -target x86_64-freebsd-none -march=btver2 -O2 -fPIC -funwind-tables -fno-stack-protector -fshort-wchar -isystem "$OO/include" "\$@"
+exec "$CXX" --target=x86_64-pc-freebsd12-elf -O2 -fPIC -funwind-tables -fno-stack-protector -fshort-wchar -nostdinc++ -isysroot "$OO" -isystem "$OO/include/c++/v1" -isystem "$OO/include" "\$@"
 EOF
-cat > "$WRAPPERS/zig-ar" <<EOF
+cat > "$WRAPPERS/ps4-ar" <<EOF
 #!/usr/bin/env sh
-exec "$ZIG" ar "\$@"
+exec "$AR" "\$@"
 EOF
-cat > "$WRAPPERS/zig-ranlib" <<EOF
+cat > "$WRAPPERS/ps4-ranlib" <<EOF
 #!/usr/bin/env sh
-exec "$ZIG" ranlib "\$@"
+exec "$RANLIB" "\$@"
 EOF
-chmod +x "$WRAPPERS/zig-cc" "$WRAPPERS/zig-cxx" "$WRAPPERS/zig-ar" "$WRAPPERS/zig-ranlib"
+chmod +x "$WRAPPERS/ps4-cc" "$WRAPPERS/ps4-cxx" "$WRAPPERS/ps4-ar" "$WRAPPERS/ps4-ranlib"
 
 cmake -S "$ROOT" -B "$BUILD" \
     -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/ps4-openorbis-toolchain.cmake" \
-    -DWB_PS4_CC="$WRAPPERS/zig-cc" \
-    -DWB_PS4_CXX="$WRAPPERS/zig-cxx" \
-    -DWB_PS4_AR="$WRAPPERS/zig-ar" \
-    -DWB_PS4_RANLIB="$WRAPPERS/zig-ranlib" \
+    -DWB_PS4_CC="$WRAPPERS/ps4-cc" \
+    -DWB_PS4_CXX="$WRAPPERS/ps4-cxx" \
+    -DWB_PS4_AR="$WRAPPERS/ps4-ar" \
+    -DWB_PS4_RANLIB="$WRAPPERS/ps4-ranlib" \
     -DWB_PS4_SYSROOT="$OO" \
     -DLLAMA_CPP_SOURCE_DIR="$LLAMA_SOURCE" \
     -DBUILD_TESTING=OFF \
