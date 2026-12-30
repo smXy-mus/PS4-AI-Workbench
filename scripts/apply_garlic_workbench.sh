@@ -4,7 +4,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UPSTREAM="$ROOT/vendor/garlic-llm"; CHAT="$UPSTREAM/chat"
 if [[ ! -f "$UPSTREAM/build_chat.py" || ! -d "$CHAT" ]]; then echo "Pinned Garlic source is missing. Run scripts/bootstrap_garlic.sh first." >&2; exit 2; fi
 copy_overlay(){ local src="$1" dst="$2" rel; rel="${dst#"$UPSTREAM"/}"; if [[ -e "$dst" ]] && ! cmp -s "$src" "$dst"; then if git -C "$UPSTREAM" ls-files --error-unmatch "$rel" >/dev/null 2>&1; then echo "Refusing to overwrite a tracked upstream file: $dst" >&2; exit 3; fi; fi; cp "$src" "$dst"; }
-for f in workbench_model_catalog.h workbench_model_catalog.c workbench_sha256.h workbench_sha256.c workbench_model_download_ps4.h workbench_model_download_ps4.c; do copy_overlay "$ROOT/src/ai/$f" "$CHAT/$f"; done
+for f in workbench_model_backend.h workbench_model_backend.c workbench_llama_backend.h workbench_model_catalog.h workbench_model_catalog.c workbench_sha256.h workbench_sha256.c workbench_model_download_ps4.h workbench_model_download_ps4.c; do copy_overlay "$ROOT/src/ai/$f" "$CHAT/$f"; done
 for f in workspace_c.h workspace_c.c proposals.h proposals.c diff.h diff.c; do copy_overlay "$ROOT/src/workspace/$f" "$CHAT/$f"; done
 for f in workbench_tools.h workbench_tools.c workbench_agent_protocol.h workbench_agent_protocol.c workbench_agent_session.h workbench_agent_session.c workbench_local_sink.h workbench_local_sink.c; do copy_overlay "$ROOT/src/ai/$f" "$CHAT/$f"; done
 copy_overlay "$ROOT/src/ai/tool_catalog.json" "$CHAT/assets/workbench_tools.json"
