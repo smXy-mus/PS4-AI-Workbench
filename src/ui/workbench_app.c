@@ -106,6 +106,7 @@ static void model_download_start(void) {
     model_download_received = 0;
     model_download_total = model->approximate_file_bytes;
     model_download_result = -999;
+    wb_model_download_clear_cancel();
     model_download_state = 1;
     pthread_mutex_unlock(&model_download_lock);
     if (pthread_create(&model_download_thread, NULL, model_download_worker, NULL) != 0) {
