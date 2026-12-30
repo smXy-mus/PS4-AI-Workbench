@@ -460,3 +460,48 @@ int wb_agent_execute_reply(const WbWorkspace *workspace, WbProposalStore *propos
     free(result);
     return 1;
 }
+
+
+int wb_agent_parse_messages(const char *json, WbAgentChatMessage *messages,
+                            size_t capacity, size_t *message_count) {
+    Json root_parser, items;
+    Value root, item, role, content;
+    size_t count = 0;
+    if (!json || !messages || !capacity || !message_count) return 0;
+    *message_count = 0;
+    root_parser.p = json;
+    root_parser.n = strlen(json);
+    root_parser.pos = 0;
+    if (!root_parser.n || root_parser.n > WB_AGENT_RESPONSE_MAX ||
+        !value(&root_parser, &root, 0) || root.type != 'a') return 0;
+    ws(&root_parser);
+    if (root_parser.pos != root_parser.n) return 0;
+    items = root_parser;
+    items.pos = root.start + 1;
+    ws(&items);
+    while (items.pos < root.end && items.p[items.pos] != ']') {
+        char role_text[16];
+        if (count >= capacity || count >= WB_AGENT_CHAT_MESSAGE_MAX ||
+            !value(&items, &item, 0) || item.type != 'o' ||
+            !object_get(&items, item, "role", &role) ||
+            !copy_string(&items, role, role_text, sizeof(role_text), 0) ||
+            !object_get(&items, item, "content", &content) ||
+            !copy_string(&items, content, messages[count].content,
+                         sizeof(messages[count].content), 1)) return 0;
+        if (strcmp(role_text, "system") && strcmp(role_text, "user") &&
+            strcmp(role_text, "assistant") && strcmp(role_text, "tool")) return 0;
+        memcpy(messages[count].role, role_text, strlen(role_text) + 1);
+        ++count;
+        ws(&items);
+        if (items.pos >= root.end) return 0;
+        if (items.p[items.pos] == ',') {
+            ++items.pos;
+            ws(&items);
+        } else if (items.p[items.pos] == ']') {
+            break;
+        } else return 0;
+    }
+    if (!count || items.pos >= root.end || items.p[items.pos] != ']') return 0;
+    *message_count = count;
+    return 1;
+}
