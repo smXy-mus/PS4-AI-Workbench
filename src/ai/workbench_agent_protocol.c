@@ -510,7 +510,7 @@ int wb_agent_execute_reply(const WbWorkspace *workspace, WbProposalStore *propos
     if (!workspace || !proposals || !reply || !reply->has_tool_calls ||
         reply->call_count != 1 || !assistant_message || !tool_message) return 0;
     if (!wb_agent_format_assistant_calls(reply, assistant_message, assistant_capacity)) return 0;
-    result = (char *)malloc(WB_AGENT_TOOL_RESULT_MAX);
+    result = (char *)malloc(WB_AGENT_CONTENT_MAX);
     if (!result) {
         if (!wb_agent_format_tool_result(reply->calls[0].id, oom_result, tool_message, tool_capacity)) {
             assistant_message[0] = 0;
@@ -519,7 +519,7 @@ int wb_agent_execute_reply(const WbWorkspace *workspace, WbProposalStore *propos
         return 1;
     }
     if (!wb_tools_dispatch(workspace, proposals, reply->calls[0].name,
-                           reply->calls[0].arguments, result, WB_AGENT_TOOL_RESULT_MAX))
+                           reply->calls[0].arguments, result, WB_AGENT_CONTENT_MAX))
         strcpy(result, "{\"ok\":false,\"error\":\"Tool result exceeded its output limit.\"}");
     if (!wb_agent_format_tool_result(reply->calls[0].id, result, tool_message, tool_capacity)) {
         free(result);
