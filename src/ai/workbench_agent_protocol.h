@@ -47,15 +47,14 @@ int wb_agent_parse_completion(const char *json, size_t length, WbAgentReply *rep
 int wb_agent_parse_local_reply(const char *json, size_t length, WbAgentReply *reply);
 int wb_agent_wrap_local_reply(const char *json, size_t length,
                               char *completion_json, size_t capacity);
-/* Parse a bounded OpenAI-style messages array for the local GGUF backend.
- * Supports null assistant content on tool-call messages and string content elsewhere. */
 /* Extract and validate the messages/tools/max_tokens fields from a bounded
  * OpenAI-style request. JSON arrays are copied verbatim into caller buffers. */
 int wb_agent_parse_request(const char *request_json,
                            char *messages_json, size_t messages_capacity,
                            char *tools_json, size_t tools_capacity,
                            unsigned *max_tokens);
-
+/* Parse bounded messages for the local GGUF backend. Supports null assistant
+ * content on tool-call messages and string content elsewhere. */
 int wb_agent_parse_messages(const char *json, WbAgentChatMessage *messages,
                             size_t capacity, size_t *message_count);
 
