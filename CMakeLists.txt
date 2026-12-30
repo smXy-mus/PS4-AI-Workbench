@@ -44,7 +44,7 @@ if(LLAMA_CPP_SOURCE_DIR)
  target_include_directories(workbench_llama_backend PRIVATE
   ${LLAMA_CPP_SOURCE_DIR}/include
   ${LLAMA_CPP_SOURCE_DIR}/ggml/include
-  src/ai)
+  src src/workspace src/ai)
  target_compile_features(workbench_llama_backend PUBLIC cxx_std_17)
  target_link_libraries(workbench_llama_backend PRIVATE llama Threads::Threads)
  target_compile_definitions(workbench_llama_backend PRIVATE
