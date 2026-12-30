@@ -4,6 +4,28 @@
 #include <string.h>
 
 int main(void) {
+    {
+        const char *answer_json = "{\"answer\":\"GGUF local reply\"}";
+        const char *call_json = "{\"tool_call\":{\"name\":\"read_workspace_file\",\"arguments\":{\"path\":\"notes.txt\",\"max_bytes\":2048}}}";
+        WbAgentReply local;
+        char wrapped[8192];
+        assert(wb_agent_parse_local_reply(answer_json, strlen(answer_json), &local));
+        assert(!local.has_tool_calls && !strcmp(local.content, "GGUF local reply"));
+        assert(wb_agent_wrap_local_reply(answer_json, strlen(answer_json), wrapped, sizeof(wrapped)));
+        assert(wb_agent_parse_completion(wrapped, strlen(wrapped), &local));
+        assert(!local.has_tool_calls && !strcmp(local.content, "GGUF local reply"));
+        assert(wb_agent_parse_local_reply(call_json, strlen(call_json), &local));
+        assert(local.has_tool_calls && local.call_count == 1);
+        assert(!strcmp(local.calls[0].name, "read_workspace_file"));
+        assert(!strcmp(local.calls[0].arguments, "{\"path\":\"notes.txt\",\"max_bytes\":2048}"));
+        assert(wb_agent_wrap_local_reply(call_json, strlen(call_json), wrapped, sizeof(wrapped)));
+        assert(wb_agent_parse_completion(wrapped, strlen(wrapped), &local));
+        assert(local.has_tool_calls && !strcmp(local.calls[0].name, "read_workspace_file"));
+        assert(!wb_agent_parse_local_reply("{\"answer\":\"x\",\"tool_call\":{}}", 30, &local));
+        assert(!wb_agent_parse_local_reply("{\"tool_call\":{\"name\":\"x\",\"arguments\":[]}}", 43, &local));
+    }
+
+
     const char *response =
         "{\"choices\":[{\"message\":{\"content\":null,\"tool_calls\":[{\"id\":\"call_abc_1\","
         "\"type\":\"function\",\"function\":{\"name\":\"read_workspace_file\","
