@@ -83,4 +83,24 @@ assert "static void wb_run_local_agent_task(const char *task)" in api_run
 assert "wb_agent_session_run(&config, answer, sizeof(answer), &rounds)" in api_run
 assert "config.dispatch = (workspace && proposals) ? wb_local_agent_dispatch : NULL;" in api_run
 
-print("Garlic in-process bridge contract checks passed")
+# Model Manager and file-edit workflow are part of the shipped UI/agent contract.
+ui = (ROOT / "src" / "ui" / "workbench_app.c").read_text(encoding="utf-8")
+input_h = (ROOT / "src" / "ui" / "workbench_input_ps4.h").read_text(encoding="utf-8")
+input_c = (ROOT / "src" / "ui" / "workbench_input_ps4.c").read_text(encoding="utf-8")
+for required in (
+    '#include "workbench_model_catalog.h"',
+    '#include "workbench_model_download_ps4.h"',
+    "pthread_create(&model_download_thread",
+    "wb_model_download_catalog(model_download_id",
+    '"Model manager"',
+    '"Model Manager"',
+    "WB_INPUT_CTRL_M",
+    "model_download_progress",
+):
+    assert required in ui, f"Model Manager UI missing: {required}"
+assert "WB_INPUT_CTRL_M" in input_h
+assert "case 16: pressed |= WB_INPUT_CTRL_M;" in input_c
+assert "read each relevant text file with read_workspace_file" in api_run
+assert "propose_update_file or propose_create_file" in api_run
+assert "65536 bytes per file" in api_run
+print("Garlic bridge, Model Manager, and file-edit workflow contract checks passed")
