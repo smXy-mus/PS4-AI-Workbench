@@ -291,7 +291,7 @@ int backend_get_info(void * opaque, WbModelInfo * info) {
     info->model_file_bytes = static_cast<size_t>(state->model_file_bytes);
     info->estimated_runtime_bytes = static_cast<size_t>(state->estimated_runtime_bytes);
     info->context_tokens = state->context_tokens;
-    info->capabilities = WB_MODEL_CAP_CHAT | WB_MODEL_CAP_CANCELLATION;
+    info->capabilities = WB_MODEL_CAP_CHAT | WB_MODEL_CAP_TOOL_CALLS | WB_MODEL_CAP_CANCELLATION;
     return 0;
 }
 
