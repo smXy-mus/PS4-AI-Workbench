@@ -36,20 +36,26 @@ static int load_https_ca_bundle(void){
  static const char end_marker[]="-----END CERTIFICATE-----";
  FILE *fp;long file_size;size_t got,count=0;char *cursor,*begin,*end,*after;int native_result;
  if(g_ca_bundle_loaded)return 0;
- fp=fopen(WB_CA_BUNDLE_PATH,"rb");if(!fp)return -7;
- if(fseek(fp,0,SEEK_END)!=0||(file_size=ftell(fp))<=0||(unsigned long)file_size>WB_CA_MAX_BYTES||fseek(fp,0,SEEK_SET)!=0){fclose(fp);return -8;}
- g_ca_bundle=(char*)malloc((size_t)file_size+1u);if(!g_ca_bundle){fclose(fp);return -8;}
- got=fread(g_ca_bundle,1,(size_t)file_size,fp);
- if(fclose(fp)!=0||got!=(size_t)file_size){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
- g_ca_bundle[file_size]='\\0';cursor=g_ca_bundle;
- while((begin=strstr(cursor,begin_marker))!=NULL){
-  if(count>=WB_CA_MAX_CERTS){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
-  end=strstr(begin+sizeof(begin_marker)-1u,end_marker);if(!end){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
-  after=end+sizeof(end_marker)-1u;if(*after=='\\r')++after;if(*after=='\\n')++after;
-  g_ca_pem[count].ptr=begin;g_ca_pem[count].size=(size_t)(after-begin);
-  g_ca_refs[count]=&g_ca_pem[count];++count;cursor=after;
+ if(!g_ca_bundle){
+  fp=fopen(WB_CA_BUNDLE_PATH,"rb");if(!fp)return -7;
+  if(fseek(fp,0,SEEK_END)!=0||(file_size=ftell(fp))<=0||(unsigned long)file_size>WB_CA_MAX_BYTES||fseek(fp,0,SEEK_SET)!=0){fclose(fp);return -8;}
+  g_ca_bundle=(char*)malloc((size_t)file_size+1u);if(!g_ca_bundle){fclose(fp);return -8;}
+  got=fread(g_ca_bundle,1,(size_t)file_size,fp);
+  if(fclose(fp)!=0||got!=(size_t)file_size){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
+  g_ca_bundle[file_size]='\\0';cursor=g_ca_bundle;
+  memset(g_ca_pem,0,sizeof(g_ca_pem));memset(g_ca_refs,0,sizeof(g_ca_refs));
+  for(;;){
+   begin=strstr(cursor,begin_marker);end=strstr(cursor,end_marker);
+   if(!begin){if(end){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}break;}
+   if(end&&end<begin){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
+   if(count>=WB_CA_MAX_CERTS){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
+   end=strstr(begin+sizeof(begin_marker)-1u,end_marker);if(!end){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
+   after=end+sizeof(end_marker)-1u;if(*after=='\\r')++after;if(*after=='\\n')++after;
+   g_ca_pem[count].ptr=begin;g_ca_pem[count].size=(size_t)(after-begin);
+   g_ca_refs[count]=&g_ca_pem[count];++count;cursor=after;
+  }
+  if(count==0){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
  }
- if(count==0){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
  native_result=sceHttpsLoadCert(g_http_ctx,(int32_t)count,g_ca_refs,NULL,NULL);
  if(native_result<0){g_last_http_errno=native_result;return -270000000-(native_result&0x00ffffff);}
  g_ca_bundle_loaded=1;return 0;
