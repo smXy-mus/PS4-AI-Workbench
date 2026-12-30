@@ -18,7 +18,7 @@ jobs:
           ref: 57495c64871d18905a0941db9196ef90bafe9a29
           path: vendor/curl
       - name: Generate curl public build header for host contract tests
-        run: cmake -S vendor/curl -B build/llama-ps4/curl -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DBUILD_CURL_EXE=OFF -DBUILD_TESTING=OFF -DCURL_ENABLE_SSL=OFF
+        run: cmake -S vendor/curl -B build/llama-ps4/curl -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DBUILD_CURL_EXE=OFF -DBUILD_TESTING=OFF -DCURL_ENABLE_SSL=OFF -DCURL_USE_LIBPSL=OFF -DUSE_LIBIDN2=OFF
       - name: Checkout pinned Garlic source
         uses: actions/checkout@v4
         with:
