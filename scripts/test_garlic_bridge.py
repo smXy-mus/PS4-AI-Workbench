@@ -88,7 +88,7 @@ assert "static void wb_run_local_agent_task(const char *task)" in api_run
 assert "wb_agent_session_run(&config, answer, sizeof(answer), &rounds)" in api_run
 assert "config.dispatch = (workspace && proposals) ? wb_local_agent_dispatch : NULL;" in api_run
 assert "if (wb_app_model_ready())" in api_run
-assert "wb_app_model_complete(task, gguf_answer, sizeof(gguf_answer))" in api_run
+assert "wb_app_model_complete(task, gguf_answer, sizeof(gguf_answer), wb_local_agent_cancelled, NULL)" in api_run
 
 # The Model Manager's selected verified GGUF must reach the real backend ABI.
 ui = (ROOT / "src" / "ui" / "workbench_app.c").read_text(encoding="utf-8")
