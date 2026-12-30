@@ -29,9 +29,13 @@ Implemented on `qwen-coder-spike` (PR #1 targets `workbench-gui`):
 - Workspace root: `/data/workbench`.
 - Model Manager UI: Ctrl+M opens pinned Qwen 4B / DeepSeek Coder 6.7B HTTPS downloads with background progress and SHA-256 verification.
 - Workspace agent tools list, read (up to 64 KiB), search, and stage full-file change proposals; changes require diff review and explicit Apply.
-- Qwen/DeepSeek GGUF runtime loading is not yet integrated; the current resident inference adapter still targets Garlic's bundled model format.
+- Initial llama.cpp GGUF backend source is now present behind an optional CMake target: local GGUF validation, CPU model/context loading, model chat-template formatting, tokenization, batched prompt evaluation, greedy generation, bounded output polling, cancellation, and unload. It is not yet cross-compiled for PS4 or connected to the Model Manager/chat UI. The current Garlic resident inference path remains unchanged.
 
 Host CI stages the overlay twice to check idempotence, runs `scripts/test_garlic_bridge.py` against the patched Garlic sources, compiles the portable modules against host stubs/headers, and runs 12 CTest targets. A separate OpenOrbis workflow builds and validates a test-title PKG; a successful build is not a PS4 launch test.
+
+## GGUF backend status
+
+The first standalone CPU backend implementation is in src/ai/workbench_llama_backend.cpp, pinned to llama.cpp revision 7bbd213072979b31829186d401fdfd8bd917e655. It currently supports model-only chat with the model's embedded chat template; tool calling, model switching in the UI, asynchronous model loading, and PS4 cross-compilation are still open. The optional workbench_llama_backend CMake target and a CI compile step have been added, but no successful build result for this new adapter has been recorded yet. See docs/LLAMA_GGUF_BACKEND.md.
 
 ## Not yet beta-ready
 
