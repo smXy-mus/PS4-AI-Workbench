@@ -21,8 +21,8 @@ int main(void) {
         assert(wb_agent_wrap_local_reply(call_json, strlen(call_json), wrapped, sizeof(wrapped)));
         assert(wb_agent_parse_completion(wrapped, strlen(wrapped), &local));
         assert(local.has_tool_calls && !strcmp(local.calls[0].name, "read_workspace_file"));
-        assert(!wb_agent_parse_local_reply("{\"answer\":\"x\",\"tool_call\":{}}", strlen("{\\\"answer\\\":\\\"x\\\",\\\"tool_call\\\":{}}"), &local));
-        assert(!wb_agent_parse_local_reply("{\"tool_call\":{\"name\":\"x\",\"arguments\":[]}}", strlen("{\\\"tool_call\\\":{\\\"name\\\":\\\"x\\\",\\\"arguments\\\":[]}}"), &local));
+        assert(!wb_agent_parse_local_reply("{\"answer\":\"x\",\"tool_call\":{}}", strlen("{\"answer\":\"x\",\"tool_call\":{}}"), &local));
+        assert(!wb_agent_parse_local_reply("{\"tool_call\":{\"name\":\"x\",\"arguments\":[]}}", strlen("{\"tool_call\":{\"name\":\"x\",\"arguments\":[]}}"), &local));
     }
 
 
