@@ -75,23 +75,28 @@ jobs:
         env:
           GARLIC_TOOLCHAIN: ${{ github.workspace }}/vendor/garlic-llm/toolchain
         run: bash scripts/build_beta_pkg.sh
-      - name: Verify package and calculate checksum
+      - name: Assemble ZIP with PKG, docs, and checksum
         id: pkg
         shell: bash
         run: |
           set -euo pipefail
           pkg="vendor/garlic-llm/build/chat/IV0000-PSAI00029_00-PS4LOCALAICHAT29.pkg"
+          release="release/PS4-AI-Workbench-GGUF-beta"
           test -s "$pkg"
-          sha256sum "$pkg" | tee pkg.sha256
-          echo "path=$pkg" >> "$GITHUB_OUTPUT"
-          echo "size=$(stat -c %s "$pkg")" >> "$GITHUB_OUTPUT"
-      - name: Upload installable PKG
+          mkdir -p "$release/docs"
+          cp "$pkg" "$release/"
+          cp docs/BUILD_BETA.md docs/MODEL_DOWNLOAD_PS4.md docs/LLAMA_GGUF_BACKEND.md "$release/docs/"
+          (cd "$release" && sha256sum *.pkg > SHA256SUMS)
+          mkdir -p release
+          (cd release && zip -qr PS4-AI-Workbench-GGUF-beta.zip PS4-AI-Workbench-GGUF-beta)
+          sha256sum release/PS4-AI-Workbench-GGUF-beta.zip
+          echo "path=release/PS4-AI-Workbench-GGUF-beta.zip" >> "$GITHUB_OUTPUT"
+          echo "size=$(stat -c %s release/PS4-AI-Workbench-GGUF-beta.zip)" >> "$GITHUB_OUTPUT"
+      - name: Upload installable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: PS4-AI-Workbench-27B-test-PKG
-          path: |
-            ${{ steps.pkg.outputs.path }}
-            pkg.sha256
+          name: PS4-AI-Workbench-GGUF-beta-ZIP
+          path: ${{ steps.pkg.outputs.path }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
