@@ -1114,7 +1114,7 @@ void wb_app_draw(void) {
         else if (state == 2 && result == -22) snprintf(detail, sizeof(detail), "Download failed: HTTPS connection creation failed.");
         else if (state == 2 && result == -23) snprintf(detail, sizeof(detail), "Download failed: HTTP request creation failed.");
         else if (state == 2 && result == -24) snprintf(detail, sizeof(detail), "Download failed: resume header rejected.");
-        else if (state == 2 && result <= -260000000 && result > -280000000) snprintf(detail, sizeof(detail), "HTTPS send failed · sceHttpGetLastErrno: 0x%06X. Send this hex code for diagnosis.", (unsigned)(-result - 260000000) & 0x00ffffffu);
+        else if (state == 2 && result <= -260000000 && result > -280000000) snprintf(detail, sizeof(detail), "HTTPS send failed · sceHttpGetLastErrno: 0x%08X. Send this full code for diagnosis.", (unsigned)wb_model_download_last_errno());
         else if (state == 2 && result <= -250000000 && result > -260000000) snprintf(detail, sizeof(detail), "HTTPS send failed · raw sceHttpSendRequest error: 0x%06X. Last-errno query was unavailable.", (unsigned)(-result - 250000000) & 0x00ffffffu);
         else if (state == 2 && result == -25) snprintf(detail, sizeof(detail), "Download failed: HTTPS request could not be sent.");
         else if (state == 2 && result == -26) snprintf(detail, sizeof(detail), "Download failed: HTTP response status unavailable.");
