@@ -68,8 +68,11 @@ jobs:
             -DBUILD_TESTING=OFF \
             -DLLAMA_CPP_SOURCE_DIR="${GITHUB_WORKSPACE}/vendor/llama.cpp"
 
-      - name: Build Workbench GGUF backend
-        run: cmake --build build/workbench-llama --config Release --parallel 2 --target workbench_llama_backend
+      - name: Build Workbench GGUF backend and lifecycle smoke test
+        run: cmake --build build/workbench-llama --config Release --parallel 2 --target workbench_llama_backend_smoke
+
+      - name: Run backend lifecycle smoke test
+        run: build/workbench-llama/workbench_llama_backend_smoke
 
       - name: Verify executable
         run: |
