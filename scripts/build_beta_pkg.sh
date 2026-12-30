@@ -41,8 +41,11 @@ if ! git -C "$ROOT/vendor/llama.cpp" rev-parse --is-inside-work-tree >/dev/null 
 fi
 GARLIC_TOOLCHAIN="$TOOLCHAIN" \
 LLAMA_CPP_SOURCE_DIR="$ROOT/vendor/llama.cpp" \
+CURL_SOURCE_DIR="$ROOT/vendor/curl" \
+MBEDTLS_SOURCE_DIR="$ROOT/vendor/mbedtls" \
   bash "$ROOT/scripts/build_llama_ps4.sh"
 export WB_GGUF_LIB_DIR="$ROOT/build/llama-ps4"
+export WB_TRANSPORT_LIB_DIR="$ROOT/build/llama-ps4/lib"
 
 bash "$ROOT/scripts/apply_garlic_workbench.sh"
 (
