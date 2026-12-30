@@ -103,7 +103,10 @@ for required in (
     '"Model manager"',
     '"Model Manager"',
     "WB_INPUT_CTRL_M",
-    "model_download_progress",\n    "wb_model_download_cancel()",\n    "wb_model_download_clear_cancel()",\n    "Press Square to cancel safely",
+    "model_download_progress",
+    "wb_model_download_cancel()",
+    "wb_model_download_clear_cancel()",
+    "Press Square to cancel safely",
 ):
     assert required in ui, f"Model Manager UI missing: {required}"
 assert "WB_INPUT_CTRL_M" in input_h
