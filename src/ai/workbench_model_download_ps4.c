@@ -57,7 +57,10 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  uint64_t existing=0,received=0,total=0;
  FILE*fp=NULL;
  struct stat st;
- if(!url||strncmp(url,"https://",8)!=0||!safe_filename(filename)||!expected_sha256||strlen(expected_sha256)!=64)return -1;
+ if(!url||strncmp(url,"https://",8)!=0)return -11;
+ if(!safe_filename(filename))return -12;
+ if(!expected_sha256||strlen(expected_sha256)!=64)return -13;
+ for(size_t i=0;i<64;++i)if(!((expected_sha256[i]>='0'&&expected_sha256[i]<='9')||(expected_sha256[i]>='a'&&expected_sha256[i]<='f')||(expected_sha256[i]>='A'&&expected_sha256[i]<='F')))return -13;
  if(mkdir("/data/ai-workbench",0700)!=0&&errno!=EEXIST)return -3;
  if(mkdir(WB_MODEL_DIR,0700)!=0&&errno!=EEXIST)return -3;
  if(snprintf(final_path,sizeof(final_path),"%s/%s",WB_MODEL_DIR,filename)>=(int)sizeof(final_path)||snprintf(part_path,sizeof(part_path),"%s.part",final_path)>=(int)sizeof(part_path))return -3;
