@@ -93,6 +93,14 @@ static void *model_download_worker(void *unused) {
     return NULL;
 }
 
+static int model_download_is_running(void) {
+    int running;
+    pthread_mutex_lock(&model_download_lock);
+    running = model_download_state == 1;
+    pthread_mutex_unlock(&model_download_lock);
+    return running;
+}
+
 static void model_download_start(void) {
     const WbModelCatalogEntry *model = wb_model_catalog_get((size_t)model_selected);
     if (!model) { toast = "Unknown model"; return; }
@@ -708,7 +716,7 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         if (pressed & (WB_INPUT_CIRCLE | WB_INPUT_LEFT)) { model_manager_open = 0; assistant_home = 1; return; }
         if (pressed & WB_INPUT_UP) { if (model_selected > 0) --model_selected; return; }
         if (pressed & WB_INPUT_DOWN) { if (model_selected < 1) ++model_selected; return; }
-        if ((pressed & 0x00000040u) && model_download_state == 1) { wb_model_download_cancel(); toast = "Cancellation requested · keeping partial download"; return; }
+        if ((pressed & 0x00000040u) && model_download_is_running()) { wb_model_download_cancel(); toast = "Cancellation requested · keeping partial download"; return; }
         if (pressed & WB_INPUT_CROSS) { model_download_start(); return; }
         if (pressed & 0x00000004u) { active = 0; return; }
         return;
