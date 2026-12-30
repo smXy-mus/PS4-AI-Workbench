@@ -23,6 +23,7 @@ static pthread_mutex_t g_cancel_lock=PTHREAD_MUTEX_INITIALIZER;
 static int g_cancel_requested;
 static int download_cancelled(void){int value;pthread_mutex_lock(&g_cancel_lock);value=g_cancel_requested;pthread_mutex_unlock(&g_cancel_lock);return value;}
 void wb_model_download_cancel(void){pthread_mutex_lock(&g_cancel_lock);g_cancel_requested=1;pthread_mutex_unlock(&g_cancel_lock);}
+void wb_model_download_clear_cancel(void){pthread_mutex_lock(&g_cancel_lock);g_cancel_requested=0;pthread_mutex_unlock(&g_cancel_lock);}
 static int http_initialize(void){
  if(g_http_ctx>0)return 0;
  if(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET)<0||sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_HTTP)<0||sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL)<0)return -1;
@@ -45,7 +46,6 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  char final_path[256],part_path[264],range[64];int tpl=-1,conn=-1,req=-1,status=0,len_type=0;size_t content_length=0;
  uint8_t buffer[WB_DOWNLOAD_CHUNK];uint64_t existing=0,received=0,total=0;FILE*fp=NULL;int result=-1,append=0;
  if(!url||strncmp(url,"https://",8)!=0||!safe_filename(filename)||!expected_sha256||strlen(expected_sha256)!=64)return -1;
- pthread_mutex_lock(&g_cancel_lock);g_cancel_requested=0;pthread_mutex_unlock(&g_cancel_lock);
  if(http_initialize()!=0)return -2;if(mkdir("/data/ai-workbench",0700)!=0&&errno!=EEXIST)return -3;if(mkdir(WB_MODEL_DIR,0700)!=0&&errno!=EEXIST)return -3;
  if(snprintf(final_path,sizeof(final_path),"%s/%s",WB_MODEL_DIR,filename)>=(int)sizeof(final_path)||snprintf(part_path,sizeof(part_path),"%s.part",final_path)>=(int)sizeof(part_path))return -3;
  if(verify_file(final_path,expected_size,expected_sha256)==0)return 0;
