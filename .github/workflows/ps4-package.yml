@@ -28,6 +28,12 @@ jobs:
           ref: v3.6.2
           path: vendor/mbedtls
           submodules: recursive
+      - name: Checkout pinned curl
+        uses: actions/checkout@v4
+        with:
+          repository: curl/curl
+          ref: curl-8_12_1
+          path: vendor/curl
       - name: Checkout pinned llama.cpp
         uses: actions/checkout@v4
         with:
