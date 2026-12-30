@@ -64,6 +64,17 @@ if(LLAMA_CPP_SOURCE_DIR)
   target_link_libraries(workbench_llama_backend_smoke PRIVATE workbench_llama_backend workbench_core)
  endif()
 endif()
+# Optional mbedTLS transport dependency for the PS4 HTTPS downloader migration.
+# Stage one cross-builds the pinned TLS stack; the HTTP adapter is integrated next.
+set(MBEDTLS_SOURCE_DIR "" CACHE PATH "Path to pinned mbedTLS source")
+if(MBEDTLS_SOURCE_DIR)
+ set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
+ set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+ set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "" FORCE)
+ add_subdirectory(${MBEDTLS_SOURCE_DIR} ${CMAKE_BINARY_DIR}/mbedtls EXCLUDE_FROM_ALL)
+ add_custom_target(workbench_mbedtls_transport DEPENDS mbedtls mbedx509 mbedcrypto)
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
  add_executable(workspace_tests tests/workspace_tests.cpp)
