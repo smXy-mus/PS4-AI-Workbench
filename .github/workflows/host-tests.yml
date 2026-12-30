@@ -11,6 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout pinned curl headers
+        uses: actions/checkout@v4
+        with:
+          repository: curl/curl
+          ref: 57495c64871d18905a0941db9196ef90bafe9a29
+          path: vendor/curl
+      - name: Generate curl public build header for host contract tests
+        run: cmake -S vendor/curl -B build/llama-ps4/curl -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DBUILD_CURL_EXE=OFF -DBUILD_TESTING=OFF -DCURL_ENABLE_SSL=OFF
       - name: Checkout pinned Garlic source
         uses: actions/checkout@v4
         with:
