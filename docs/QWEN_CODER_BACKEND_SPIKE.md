@@ -36,7 +36,7 @@ Do not choose a model by parameter count alone. Record the exact repository revi
 
 ## Runtime feasibility
 
-The most plausible first runtime experiment is a **CPU-only llama.cpp port** to the OpenOrbis/PS4 environment. This is not yet proven. The port must be audited for:
+For GGUF candidates, a **CPU-only llama.cpp port** to OpenOrbis/PS4 remains an unproven, separate experiment. It is no longer the preferred route for the current PS4 beta: the pinned Garlic application already provides a native GPU inference engine and the Workbench overlay has an in-process adapter to its resident model. Do not confuse that working integration path with GGUF support. A Qwen/DeepSeek GGUF still requires its own runtime and cannot be loaded by Garlic's custom model loader. If the GGUF port is resumed, it must be audited for:
 
 - PS4/FreeBSD-compatible system calls and threading;
 - compiler and linker support in the pinned OpenOrbis toolchain;
@@ -65,6 +65,8 @@ Reject loading when the estimate exceeds a conservative configurable title budge
 No fixed PS4 process-memory ceiling is assumed in this document. Measure the actual target configuration and record it.
 
 ## Integration boundary
+
+**Current PS4 integration status:** `scripts/patch_garlic_main.py` adds `api_local_complete()` to Garlic's existing API job path. The Workbench agent calls it synchronously on Garlic's model-owning main thread. The local response sink uses an in-memory sentinel descriptor (`API_LOCAL_FD`), not HTTP, a socket, a LAN listener, or a second runtime. This reuses Garlic's prompt builder and generation loop. The code is included in the PS4 test-title build; physical-console generation/cancellation tests are still outstanding. See [PS4_NATIVE_ENGINE_INTEGRATION.md](PS4_NATIVE_ENGINE_INTEGRATION.md).
 
 Preserve the existing Workbench modules:
 
@@ -126,7 +128,7 @@ Only after Gates 0–4 pass may the Qwen branch replace the Garlic inference pat
 
 ## First implementation slice
 
-The backend-neutral interface and fake backend tests are now committed. The next proof is the pinned Linux CPU build; after that, obtain the exact model artifact metadata and run a short local inference benchmark. Do not start a full PS4 port until the exact GGUF loads correctly on the host and the OpenOrbis toolchain's compiler/runtime constraints are documented.
+The backend-neutral interface and fake backend tests are committed. The pinned Linux CPU build is a portability proof only. For the current PS4 test title, the Workbench agent already uses Garlic's in-process native inference bridge; its physical-console behavior remains untested. The GGUF-specific llama.cpp route stays a separate experiment.
 
 ## Non-goals
 
