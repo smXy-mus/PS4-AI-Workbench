@@ -406,10 +406,13 @@ static int wb_local_agent_dispatch(void *opaque, const WbAgentReply *reply,
 
 static int wb_local_agent_cancelled(void *opaque) {
     (void)opaque;
-    return api_local_cancelled();
+    return api_local_cancelled() ||
+           (read_buttons() & ORBIS_PAD_BUTTON_SQUARE) != 0;
 }
 
 static void wb_run_local_agent_task(const char *task) {
+    /* Clear a previous turn's cancel latch, then poll Square during GGUF inference. */
+    api_local_cancelled_flag = 0;
     /* A clean install has no legacy Garlic weights: require GGUF activation. */
     if (!wb_app_model_ready() && !wb_garlic_model_ready) {
         wb_app_set_agent_result("No model is active. Open Model Manager and load a verified GGUF first.", 0, 0);
