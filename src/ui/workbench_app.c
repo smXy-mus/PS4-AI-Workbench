@@ -239,7 +239,10 @@ static int model_download_is_running(void) {
     return running;
 }
 
+static void model_download_collect(void);
+
 static void model_download_start(void) {
+    model_download_collect();
     const WbModelCatalogEntry *model = wb_model_catalog_get((size_t)model_selected);
     int loading_or_active;
     pthread_mutex_lock(&model_load_lock);
