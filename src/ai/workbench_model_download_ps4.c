@@ -57,7 +57,7 @@ static int load_https_ca_bundle(void){
   if(count==0){free(g_ca_bundle);g_ca_bundle=NULL;return -8;}
  }
  native_result=sceHttpsLoadCert(g_http_ctx,(int32_t)count,g_ca_refs,NULL,NULL);
- if(native_result<0){g_last_http_errno=native_result;return -270000000-(native_result&0x00ffffff);}
+ if(native_result<0){g_last_http_errno=native_result;return -9;}
  g_ca_bundle_loaded=1;return 0;
 }
 void wb_model_download_cancel(void){pthread_mutex_lock(&g_cancel_lock);g_cancel_requested=1;pthread_mutex_unlock(&g_cancel_lock);}
