@@ -71,8 +71,7 @@ cmake -S "$ROOT" -B "$BUILD" \
     -DCMAKE_BUILD_TYPE=Release
 
 JOBS="$(printenv BUILD_JOBS || printf '2')"
-# Build and link the smoke executable as well: this forces the PS4 linker to
-# resolve the C++ runtime and every llama/ggml static dependency, not merely
-# archive the backend object files.
+# Cross-compile the backend and compile the adapter probe. The final Garlic
+# package build is responsible for the platform-specific executable link.
 cmake --build "$BUILD" --parallel "$JOBS" --target workbench_llama_backend workbench_llama_backend_smoke
-find "$BUILD" -type f \( -name '*.a' -o -name 'workbench_llama_backend_smoke' \) -print | sort
+find "$BUILD" -type f \( -name '*.a' -o -name '*.o' \) -print | sort
