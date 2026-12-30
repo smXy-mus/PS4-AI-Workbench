@@ -72,12 +72,10 @@ if(MBEDTLS_SOURCE_DIR)
  set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
  set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "" FORCE)
  add_subdirectory(${MBEDTLS_SOURCE_DIR} ${CMAKE_BINARY_DIR}/mbedtls EXCLUDE_FROM_ALL)
- # OpenOrbis has no FreeBSD sysctl.h. Exclude Mbed TLS host entropy polling;
- # the PS4-specific SceRandom entropy callback must be registered by the
- # transport adapter before TLS is initialized.
- target_compile_definitions(mbedcrypto PUBLIC MBEDTLS_NO_PLATFORM_ENTROPY)
- target_compile_definitions(mbedx509 PUBLIC MBEDTLS_NO_PLATFORM_ENTROPY)
- target_compile_definitions(mbedtls PUBLIC MBEDTLS_NO_PLATFORM_ENTROPY)
+ # OpenOrbis targets a FreeBSD ABI but omits sys/sysctl.h. Compile only
+ # mbedcrypto's entropy poller through its POSIX /dev/urandom fallback instead
+ # of the FreeBSD KERN_ARND/sysctl branch. Keep platform entropy enabled.
+ target_compile_options(mbedcrypto PRIVATE -U__FreeBSD__)
  add_custom_target(workbench_mbedtls_transport DEPENDS mbedtls mbedx509 mbedcrypto)
 endif()
 
