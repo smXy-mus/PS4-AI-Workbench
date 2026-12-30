@@ -127,7 +127,7 @@ assert "workbench_llama_backend.h" in overlay and "workbench_model_backend.c" in
 
 # Keep the PS4 HTTP downloader aligned with the OpenOrbis header contract.
 downloader = (ROOT / "src" / "ai" / "workbench_model_download_ps4.c").read_text(encoding="utf-8")
-assert "#include <curl/curl.h>" in downloader
+assert "#include \"curl/curl.h\"" in downloader
 assert "CURLOPT_SSL_VERIFYPEER,1L" in downloader
 assert "CURLOPT_SSL_VERIFYHOST,2L" in downloader
 assert 'CURLOPT_PROTOCOLS_STR,"https"' in downloader
@@ -140,6 +140,10 @@ assert "wb_model_download_last_host(void)" in downloader
 assert "wb_model_download_last_error(void)" in downloader
 assert "sceHttpSendRequest" not in downloader
 assert "sceHttpGetLastErrno" not in downloader
+assert "sceHttp" not in downloader
+assert "CURLOPT_CAINFO,WB_CA_BUNDLE_PATH" in downloader
+assert "CURLOPT_MAXREDIRS,8L" in downloader
+assert "curl_easy_strerror" in downloader
 assert "state == 2 && result <= -260000000" in ui
 assert "wb_model_download_last_host()" in ui
 assert "load_state == 3 && state != 2" in ui
@@ -183,8 +187,10 @@ for required in (
 ):
     assert required in main_patch, f"DualShock 4 input bridge missing: {required}"
 assert "#include <stdlib.h>" in downloader
-assert "#define WB_NET_POOL_SIZE (1024u*1024u)" in downloader
-assert "malloc(WB_DOWNLOAD_CHUNK)" in downloader
+assert "#define WB_DOWNLOAD_CHUNK (64u*1024u)" in downloader
+assert "curl_easy_init()" in downloader
+assert "curl_easy_cleanup(curl)" in downloader
+assert "CURLOPT_RANGE,range" in downloader
 assert "uint8_t buffer[WB_DOWNLOAD_CHUNK]" not in downloader
 assert "read each relevant text file with read_workspace_file" in api_run
 assert "propose_update_file or propose_create_file" in api_run
