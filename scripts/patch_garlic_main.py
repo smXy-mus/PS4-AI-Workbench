@@ -120,6 +120,67 @@ missing = [marker for marker in required_main if marker not in text]
 if missing:
     raise SystemExit("Workbench main-loop patch incomplete; missing: " + ", ".join(missing))
 
+# GGUF-first startup: Garlic's proprietary model and tokenizer are optional.
+# The Workbench must boot to its own UI even on a clean install with no legacy
+# Garlic weights present; Model Manager loads the downloaded GGUF afterwards.
+if "static int wb_garlic_model_ready;" not in text:
+    main_anchor = "int main(void) {"
+    if text.count(main_anchor) != 1:
+        raise SystemExit("Cannot safely declare optional Garlic model state")
+    text = text.replace(main_anchor, "static int wb_garlic_model_ready;\n\n" + main_anchor, 1)
+
+if "GGUF-first startup: legacy Garlic model is not required" not in text:
+    start_marker = "    model_choose();"
+    end_marker = "    uint32_t prev = 0;"
+    start_at = text.find(start_marker)
+    end_at = text.find(end_marker, start_at)
+    if start_at < 0 or end_at < 0:
+        raise SystemExit("Cannot safely locate Garlic model startup block")
+    startup = """    /* GGUF-first startup: legacy Garlic model is not required. */
+    wb_garlic_model_ready = 0;
+    view.temperature = 0.7f;
+    api_set_model("GGUF · Model Manager");
+    api_set_context(2048);
+    api_enable(0);
+    eng_margin_mb = 64 - ui_screen_pool_mb();
+    eng_tail_mb = 0;
+    if (ui_lean) {
+        unsigned kib = flex_kib();
+        int kept = kib >= (8u << 10) + 8200 && ui_backdrop_reserve();
+        say("Workbench backdrop %s (system RAM free %u KiB before)",
+            kept ? "reserved" : "not reserved", kib);
+    }
+    say("ready: no proprietary Garlic model required; open Workbench and load a verified GGUF model");
+    
+"""
+    text = text[:start_at] + startup + text[end_at:]
+
+# Do not let Garlic's old chat/API/voice paths touch an uninitialized engine.
+text = text.replace(
+    "ApiJob* api_job_now = !generating && !in_voice_mode ? api_take() : NULL;",
+    "ApiJob* api_job_now = wb_garlic_model_ready && !generating && !in_voice_mode ? api_take() : NULL;")
+text = text.replace(
+    "} else if (pressed & ORBIS_PAD_BUTTON_OPTIONS) {   // (1.21) Settings\n            api_console_busy(1);\n            settings_run();\n            prev = read_buttons();",
+    "} else if (pressed & ORBIS_PAD_BUTTON_OPTIONS) {   // (1.21) Settings\n            if (wb_garlic_model_ready) {\n                api_console_busy(1);\n                settings_run();\n                prev = read_buttons();\n            } else toast(S_API_OFF);")
+text = text.replace(
+    "                start_turn(text);\n            }\n            prev = read_buttons();",
+    "                if (wb_garlic_model_ready) start_turn(text);\n                else wb_app_set_agent_result(\"No model is active. Open Model Manager and load a verified GGUF first.\", 0, 0);\n            }\n            prev = read_buttons();", 1)
+text = text.replace(
+    "} else if ((pressed & ORBIS_PAD_BUTTON_R1) && code_msg() >= 0) {",
+    "} else if (wb_garlic_model_ready && (pressed & ORBIS_PAD_BUTTON_R1) && code_msg() >= 0) {")
+text = text.replace(
+    "} else if (pressed & ORBIS_PAD_BUTTON_SQUARE) {",
+    "} else if (wb_garlic_model_ready && (pressed & ORBIS_PAD_BUTTON_SQUARE)) {")
+text = text.replace(
+    "else if ((pressed & ORBIS_PAD_BUTTON_L3) && !(buttons & PAD_DIRS)) api_toggle();",
+    "else if (wb_garlic_model_ready && (pressed & ORBIS_PAD_BUTTON_L3) && !(buttons & PAD_DIRS)) api_toggle();")
+text = text.replace(
+    "if (!generating && !(buttons & (ORBIS_PAD_BUTTON_UP | ORBIS_PAD_BUTTON_DOWN))) hist_ahead(8);",
+    "if (wb_garlic_model_ready && !generating && !(buttons & (ORBIS_PAD_BUTTON_UP | ORBIS_PAD_BUTTON_DOWN))) hist_ahead(8);")
+text = text.replace(
+    "if (!generating && inj_ask_ready) {",
+    "if (wb_garlic_model_ready && !generating && inj_ask_ready) {")
+
 main.write_text(text, encoding="utf-8")
 
 ui = main.parent / "ui.c"
