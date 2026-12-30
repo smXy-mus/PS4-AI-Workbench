@@ -1,137 +1,61 @@
 #define _XOPEN_SOURCE 700
 #include "workbench_model_download_ps4.h"
-
-#include <stdbool.h>
+#include "workbench_model_catalog.h"
+#include "workbench_sha256.h"
 #include <orbis/Http.h>
 #include <orbis/Net.h>
 #include <orbis/Ssl.h>
 #include <orbis/Sysmodule.h>
-
 #include <errno.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
-
 #define WB_MODEL_DIR "/data/ai-workbench/models"
-#define WB_NET_POOL_SIZE (4u * 1024u)
-#define WB_HTTP_AGENT "PS4-AI-Workbench/0.1"
-#define WB_DOWNLOAD_CHUNK (64u * 1024u)
-
-static int g_net_pool = -1;
-static int g_ssl_ctx = -1;
-static int g_http_ctx = -1;
-
-static int http_initialize(void) {
-    int rc;
-    if (g_http_ctx > 0) return 0;
-    if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET) < 0 ||
-        sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_HTTP) < 0 ||
-        sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL) < 0) return -1;
-    rc = sceNetInit();
-    if (rc < 0) return -1;
-    g_net_pool = sceNetPoolCreate("wbModelNet", WB_NET_POOL_SIZE, 0);
-    if (g_net_pool < 0) return -1;
-    g_ssl_ctx = sceSslInit(SSL_POOLSIZE);
-    if (g_ssl_ctx < 0) return -1;
-    g_http_ctx = sceHttpInit(g_net_pool, g_ssl_ctx, LIBHTTP_POOLSIZE);
-    if (g_http_ctx < 0) return -1;
-    return 0;
+#define WB_NET_POOL_SIZE (4u*1024u)
+#define WB_HTTP_AGENT "PS4-AI-Workbench/0.2"
+#define WB_DOWNLOAD_CHUNK (64u*1024u)
+static int g_net_pool=-1,g_ssl_ctx=-1,g_http_ctx=-1;
+static int http_initialize(void){
+ if(g_http_ctx>0)return 0;
+ if(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET)<0||sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_HTTP)<0||sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL)<0)return -1;
+ if(sceNetInit()<0)return -1;
+ g_net_pool=sceNetPoolCreate("wbModelNet",WB_NET_POOL_SIZE,0);if(g_net_pool<0)return -1;
+ g_ssl_ctx=sceSslInit(SSL_POOLSIZE);if(g_ssl_ctx<0)return -1;
+ g_http_ctx=sceHttpInit(g_net_pool,g_ssl_ctx,LIBHTTP_POOLSIZE);return g_http_ctx<0?-1:0;
 }
-
-static int safe_filename(const char *name) {
-    const char *p;
-    if (!name || !*name || strstr(name, "..") || strchr(name, '/') ||
-        strchr(name, '\\') || strlen(name) > 120) return 0;
-    for (p = name; *p; ++p) {
-        if ((unsigned char)*p < 32) return 0;
-    }
-    return 1;
+static int safe_filename(const char*n){const char*p;if(!n||!*n||strstr(n,"..")||strchr(n,'/')||strchr(n,'\\')||strlen(n)>120)return 0;for(p=n;*p;++p)if((unsigned char)*p<32)return 0;return 1;}
+static void close_request(int r,int c,int t){if(r>0)(void)sceHttpDeleteRequest(r);if(c>0)(void)sceHttpDeleteConnection(c);if(t>0)(void)sceHttpDeleteTemplate(t);}
+static int verify_file(const char*path,uint64_t expected_size,const char*expected_sha){
+ FILE*f=fopen(path,"rb");uint8_t buf[65536],magic[4],digest[32];char hex[65];size_t n;uint64_t total=0;WbSha256 c;
+ if(!f)return -1;if(fread(magic,1,4,f)!=4||memcmp(magic,"GGUF",4)!=0){fclose(f);return -2;}
+ if(fseek(f,0,SEEK_SET)!=0){fclose(f);return -1;}wb_sha256_init(&c);
+ while((n=fread(buf,1,sizeof(buf),f))>0){wb_sha256_update(&c,buf,n);total+=(uint64_t)n;}
+ if(ferror(f)){fclose(f);return -1;}fclose(f);if(expected_size&&total!=expected_size)return -3;
+ wb_sha256_final(&c,digest);wb_sha256_hex(digest,hex);return expected_sha&&strcmp(hex,expected_sha)!=0?-4:0;
 }
-
-static void close_request(int req, int conn, int tpl) {
-    if (req > 0) (void)sceHttpDeleteRequest(req);
-    if (conn > 0) (void)sceHttpDeleteConnection(conn);
-    if (tpl > 0) (void)sceHttpDeleteTemplate(tpl);
+int wb_model_download_https_verified(const char*url,const char*filename,uint64_t expected_size,const char*expected_sha256,WbModelDownloadProgress progress,void*user){
+ char final_path[256],part_path[264],range[64];int tpl=-1,conn=-1,req=-1,status=0,len_type=0;size_t content_length=0;
+ uint8_t buffer[WB_DOWNLOAD_CHUNK];uint64_t existing=0,received=0,total=0;FILE*fp=NULL;int result=-1,append=0;
+ if(!url||strncmp(url,"https://",8)!=0||!safe_filename(filename)||!expected_sha256||strlen(expected_sha256)!=64)return -1;
+ if(http_initialize()!=0)return -2;if(mkdir("/data/ai-workbench",0700)!=0&&errno!=EEXIST)return -3;if(mkdir(WB_MODEL_DIR,0700)!=0&&errno!=EEXIST)return -3;
+ if(snprintf(final_path,sizeof(final_path),"%s/%s",WB_MODEL_DIR,filename)>=(int)sizeof(final_path)||snprintf(part_path,sizeof(part_path),"%s.part",final_path)>=(int)sizeof(part_path))return -3;
+ if(verify_file(final_path,expected_size,expected_sha256)==0)return 0;
+ {struct stat st;if(stat(part_path,&st)==0&&st.st_size>0)existing=(uint64_t)st.st_size;}
+ if(expected_size&&existing>expected_size){if(unlink(part_path)!=0)return -3;existing=0;}
+ tpl=sceHttpCreateTemplate(g_http_ctx,WB_HTTP_AGENT,ORBIS_HTTP_VERSION_1_1,1);if(tpl<0)goto done;
+ conn=sceHttpCreateConnectionWithURL(tpl,url,1);if(conn<0)goto done;req=sceHttpCreateRequestWithURL(conn,ORBIS_METHOD_GET,url,0);if(req<0)goto done;
+ if(existing){snprintf(range,sizeof(range),"bytes=%llu-",(unsigned long long)existing);if(sceHttpAddRequestHeader(req,"Range",range,0)<0)goto done;}
+ if(sceHttpSendRequest(req,NULL,0)<0||sceHttpGetStatusCode(req,&status)<0)goto done;
+ if(existing&&status==206)append=1;else if(status==200){existing=0;append=0;}else goto done;
+ if(sceHttpGetResponseContentLength(req,&len_type,&content_length)==0&&len_type==ORBIS_HTTP_CONTENTLEN_EXIST)total=(uint64_t)content_length+(append?existing:0);
+ if(expected_size&&total&&total!=expected_size)goto done;
+ fp=fopen(part_path,append?"ab":"wb");if(!fp)goto done;received=existing;
+ for(;;){int n=sceHttpReadData(req,buffer,sizeof(buffer));if(n<0)goto done;if(n==0)break;if(fwrite(buffer,1,(size_t)n,fp)!=(size_t)n)goto done;received+=(uint64_t)n;if(expected_size&&received>expected_size)goto done;if(progress)progress(received,expected_size?expected_size:total,user);}
+ if(fflush(fp)!=0||fsync(fileno(fp))!=0)goto done;if(fclose(fp)!=0){fp=NULL;goto done;}fp=NULL;
+ if(expected_size&&received!=expected_size)goto done;if(verify_file(part_path,expected_size,expected_sha256)!=0)goto done;
+ if(rename(part_path,final_path)!=0)goto done;result=0;
+done:if(fp)fclose(fp);close_request(req,conn,tpl);return result;
 }
-
-int wb_model_download_https(const char *url, const char *filename,
-                            uint64_t expected_size,
-                            WbModelDownloadProgress progress, void *user) {
-    char final_path[256], part_path[264], range[64];
-    int tpl = -1, conn = -1, req = -1, status = 0, len_type = 0;
-    size_t content_length = 0;
-    uint8_t buffer[WB_DOWNLOAD_CHUNK];
-    uint64_t existing = 0, received = 0, total = 0;
-    FILE *fp = NULL;
-    int result = -1, append = 0;
-
-    if (!url || strncmp(url, "https://", 8) != 0 || !safe_filename(filename)) return -1;
-    if (http_initialize() != 0) return -2;
-    if (mkdir("/data/ai-workbench", 0700) != 0 && errno != EEXIST) return -3;
-    if (mkdir(WB_MODEL_DIR, 0700) != 0 && errno != EEXIST) return -3;
-    if (snprintf(final_path, sizeof(final_path), "%s/%s", WB_MODEL_DIR, filename) >= (int)sizeof(final_path) ||
-        snprintf(part_path, sizeof(part_path), "%s.part", final_path) >= (int)sizeof(part_path)) return -3;
-
-    {
-        struct stat st;
-        if (stat(part_path, &st) == 0 && st.st_size > 0) existing = (uint64_t)st.st_size;
-    }
-    if (expected_size && existing > expected_size) {
-        if (unlink(part_path) != 0) return -3;
-        existing = 0;
-    }
-
-    tpl = sceHttpCreateTemplate(g_http_ctx, WB_HTTP_AGENT, ORBIS_HTTP_VERSION_1_1, 1);
-    if (tpl < 0) goto cleanup;
-    /* Deliberately leave the platform certificate verification enabled. */
-    conn = sceHttpCreateConnectionWithURL(tpl, url, 1);
-    if (conn < 0) goto cleanup;
-    req = sceHttpCreateRequestWithURL(conn, ORBIS_METHOD_GET, url, 0);
-    if (req < 0) goto cleanup;
-
-    if (existing) {
-        (void)snprintf(range, sizeof(range), "bytes=%llu-", (unsigned long long)existing);
-        if (sceHttpAddRequestHeader(req, "Range", range, 0) < 0) goto cleanup;
-    }
-    if (sceHttpSendRequest(req, NULL, 0) < 0) goto cleanup;
-    if (sceHttpGetStatusCode(req, &status) < 0) goto cleanup;
-
-    if (existing && status == 206) append = 1;
-    else if (status == 200) { existing = 0; append = 0; }
-    else goto cleanup;
-
-    if (sceHttpGetResponseContentLength(req, &len_type, &content_length) == 0 &&
-        len_type == ORBIS_HTTP_CONTENTLEN_EXIST) {
-        total = (uint64_t)content_length + (append ? existing : 0);
-    }
-    if (expected_size && total && total != expected_size) goto cleanup;
-
-    fp = fopen(part_path, append ? "ab" : "wb");
-    if (!fp) goto cleanup;
-    received = existing;
-    for (;;) {
-        int n = sceHttpReadData(req, buffer, sizeof(buffer));
-        if (n < 0) goto cleanup;
-        if (n == 0) break;
-        if (fwrite(buffer, 1, (size_t)n, fp) != (size_t)n) goto cleanup;
-        received += (uint64_t)n;
-        if (expected_size && received > expected_size) goto cleanup;
-        if (progress) progress(received, expected_size ? expected_size : total, user);
-    }
-    if (fflush(fp) != 0 || fsync(fileno(fp)) != 0) goto cleanup;
-    if (fclose(fp) != 0) { fp = NULL; goto cleanup; }
-    fp = NULL;
-
-    if (expected_size && received != expected_size) goto cleanup;
-    /* Garlic uses a native .bin format, not GGUF. Keep this downloader opaque. */
-    if (received == 0) goto cleanup;
-    if (rename(part_path, final_path) != 0) goto cleanup;
-    result = 0;
-
-cleanup:
-    if (fp) fclose(fp);
-    close_request(req, conn, tpl);
-    return result;
-}
+int wb_model_download_catalog(const char*model_id,WbModelDownloadProgress progress,void*user){const WbModelCatalogEntry*m=wb_model_catalog_find(model_id);if(!m)return -10;return wb_model_download_https_verified(m->download_url,m->filename,m->approximate_file_bytes,m->sha256,progress,user);}
