@@ -5,6 +5,25 @@
 
 int main(void) {
     {
+        const char *tool_history =
+            "{\"model\":\"GGUF-local\",\"messages\":[{\"role\":\"system\",\"content\":\"system\"},"
+            "{\"role\":\"user\",\"content\":\"edit file\"},"
+            "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"gguf_local_1\","
+            "\"type\":\"function\",\"function\":{\"name\":\"read_workspace_file\",\"arguments\":\"{}\"}}]},"
+            "{\"role\":\"tool\",\"tool_call_id\":\"gguf_local_1\",\"content\":\"{\\\"ok\\\":true}\"}],"
+            "\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"read_workspace_file\"}}],"
+            "\"max_tokens\":128}";
+        char parsed_messages[8192], parsed_tools[4096];
+        unsigned parsed_max_tokens = 0;
+        assert(wb_agent_parse_request(tool_history, parsed_messages, sizeof(parsed_messages),
+                                      parsed_tools, sizeof(parsed_tools), &parsed_max_tokens));
+        assert(parsed_max_tokens == 128);
+        assert(strstr(parsed_messages, "\"tool_call_id\"") != NULL);
+        assert(strstr(parsed_tools, "read_workspace_file") != NULL);
+    }
+
+
+    {
         const char *request_json =
             "{\"model\":\"GGUF-local\",\"messages\":[{\"role\":\"system\",\"content\":\"system\"},"
             "{\"role\":\"user\",\"content\":\"inspect files\"}],\"tools\":[],\"max_tokens\":256}";
