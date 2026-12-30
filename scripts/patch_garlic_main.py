@@ -534,7 +534,6 @@ WB_GGUF_DIR = os.environ.get("WB_GGUF_LIB_DIR", "")
 if WB_GGUF_DIR:
     gguf_archives = [
         "libworkbench_llama_backend.a",
-        "libworkbench_core.a",
         "llama.cpp/src/libllama.a",
         "llama.cpp/ggml/src/libggml.a",
         "llama.cpp/ggml/src/libggml-base.a",
