@@ -279,6 +279,7 @@ int wb_agent_parse_completion(const char *json, size_t length, WbAgentReply *rep
 int wb_agent_parse_local_reply(const char *json, size_t length, WbAgentReply *reply) {
     Json j;
     Value root, answer, tool_call, name, arguments;
+    static unsigned local_tool_serial;
     if (!json || !reply || !length || length > WB_AGENT_RESPONSE_MAX) return 0;
     memset(reply, 0, sizeof(*reply));
     j.p = json; j.n = length; j.pos = 0;
@@ -301,7 +302,9 @@ int wb_agent_parse_local_reply(const char *json, size_t length, WbAgentReply *re
         memcpy(reply->calls[0].arguments, json + arguments.start, n);
         reply->calls[0].arguments[n] = 0;
     }
-    snprintf(reply->calls[0].id, sizeof(reply->calls[0].id), "%s", "gguf_local_1");
+    if (++local_tool_serial == 0) ++local_tool_serial;
+    snprintf(reply->calls[0].id, sizeof(reply->calls[0].id),
+             "gguf_local_%u", local_tool_serial);
     reply->call_count = 1;
     reply->has_tool_calls = 1;
     return 1;
