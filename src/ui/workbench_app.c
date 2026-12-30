@@ -69,6 +69,7 @@ static char pending_task[2048];
 
 static int model_manager_open;
 static int model_selected;
+static int model_manager_row;
 static pthread_t model_download_thread;
 static pthread_mutex_t model_download_lock = PTHREAD_MUTEX_INITIALIZER;
 static int model_download_state; /* 0 idle, 1 running, 2 finished */
@@ -94,6 +95,8 @@ static void *model_load_worker(void *unused) {
     model = wb_model_catalog_find(model_load_id);
     if (!model || snprintf(path, sizeof(path), "/data/ai-workbench/models/%s",
                            model->filename) >= (int)sizeof(path)) {
+        result = WB_MODEL_INVALID_ARGUMENT;
+    } else if (wb_model_verify_catalog_file(model_load_id) != 0) {
         result = WB_MODEL_INVALID_ARGUMENT;
     } else {
         const char *options = model->kind == WB_MODEL_KIND_CODING
@@ -772,11 +775,18 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
             }
         }
         if (model_manager_open && (mouse.pressed & 1u)) {
-            int row = wb_ui_settings_row_at(mouse_x, mouse_y, 2);
-            if (row >= 0 && row < 2) {
-                if (model_selected == row && last_mouse_click_row == -30 - row && mouse_frame - last_mouse_click_frame <= 25)
-                    model_download_start();
-                else { model_selected = row; last_mouse_click_row = -30 - row; last_mouse_click_frame = mouse_frame; }
+            int row = wb_ui_settings_row_at(mouse_x, mouse_y, 3);
+            if (row >= 0 && row < 3) {
+                model_manager_row = row;
+                if (row < 2) model_selected = row;
+                if (last_mouse_click_row == -30 - row && mouse_frame - last_mouse_click_frame <= 25) {
+                    if (row < 2) model_download_start();
+                    else { model_load_collect(); model_load_start(); }
+                    last_mouse_click_row = -1;
+                } else {
+                    last_mouse_click_row = -30 - row;
+                    last_mouse_click_frame = mouse_frame;
+                }
             }
         }
         if (assistant_home && (mouse.pressed & 1u)) {
@@ -795,7 +805,8 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
                 model_manager_open = 1;
                 assistant_home = 0;
                 model_selected = 0;
-                toast = "Choose Qwen or DeepSeek and press Cross";
+                model_manager_row = 0;
+                toast = "Cross downloads · choose Load selected GGUF when ready";
             }
         }
         if (!mouse_was_preview && !mouse_was_review && !assistant_home && (mouse.pressed & 1u)) {
@@ -848,16 +859,29 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
     if (pressed & WB_INPUT_CTRL_M) {
         model_manager_open = !model_manager_open;
         assistant_home = model_manager_open ? 0 : 1;
-        toast = model_manager_open ? "Model manager · select a model and press Cross" : "Assistant home";
+        if (model_manager_open) model_manager_row = model_selected;
+        toast = model_manager_open ? "Model manager · Cross downloads · Load selected GGUF activates" : "Assistant home";
         return;
     }
     if (model_manager_open) {
         model_download_collect();
         if (pressed & (WB_INPUT_CIRCLE | WB_INPUT_LEFT)) { model_manager_open = 0; assistant_home = 1; return; }
-        if (pressed & WB_INPUT_UP) { if (model_selected > 0) --model_selected; return; }
-        if (pressed & WB_INPUT_DOWN) { if (model_selected < 1) ++model_selected; return; }
+        if (pressed & WB_INPUT_UP) {
+            if (model_manager_row > 0) --model_manager_row;
+            if (model_manager_row < 2) model_selected = model_manager_row;
+            return;
+        }
+        if (pressed & WB_INPUT_DOWN) {
+            if (model_manager_row < 2) ++model_manager_row;
+            if (model_manager_row < 2) model_selected = model_manager_row;
+            return;
+        }
         if ((pressed & 0x00000040u) && model_download_is_running()) { wb_model_download_cancel(); toast = "Cancellation requested · keeping partial download"; return; }
-        if (pressed & WB_INPUT_CROSS) { model_download_start(); return; }
+        if (pressed & WB_INPUT_CROSS) {
+            if (model_manager_row == 2) { model_load_collect(); model_load_start(); }
+            else model_download_start();
+            return;
+        }
         if (pressed & 0x00000100u) {
             if (model_download_is_running()) { toast = "Wait for the download to finish"; return; }
             model_load_collect();
@@ -940,9 +964,12 @@ void wb_app_draw(void) {
         else if (state == 1 && total) snprintf(detail, sizeof(detail), "Downloading %s\n%llu / %llu bytes · %llu%%\n\nKeep the console powered on. Press Square to cancel safely. After download, press R1 to load the GGUF model.", model_download_id, (unsigned long long)received, (unsigned long long)total, (unsigned long long)((received * 100u) / total));
         else if (state == 2) snprintf(detail, sizeof(detail), "%s\nResult code: %d\n\nVerified GGUF files are stored under /data/ai-workbench/models/. Press R1 to load the selected model.", result == 0 ? "Download verified successfully." : "Download failed; a partial file may be resumed.", result);
         else snprintf(detail, sizeof(detail), "Qwen: 2.50 GB · general assistant and coding\nDeepSeek Coder: 4.08 GB · coding specialist\n\nCross downloads with HTTPS + SHA-256. R1 loads the selected verified GGUF into the local inference runtime.");
-        SetRow rows[2] = {{q->display_name, "Q4_K_M · 2.50 GB · general + coding", NULL, SR_ACTION, 0},
-                          {d->display_name, "Q4_K_M · 4.08 GB · coding", NULL, SR_ACTION, 0}};
-        draw_settings_page("Model Manager", "Pinned offline model downloads · Circle back", rows, 2, model_selected, detail, toast, toast ? 1.0f : 0.0f);
+        SetRow rows[3] = {
+            {q->display_name, "Cross / double-click · download Qwen", NULL, SR_ACTION, 0},
+            {d->display_name, "Cross / double-click · download DeepSeek", NULL, SR_ACTION, 0},
+            {"Load selected GGUF", "Cross / double-click · verify SHA-256 and activate", NULL, SR_ACTION, 0}
+        };
+        draw_settings_page("Model Manager", "Select a model · download it · load selected GGUF", rows, 3, model_manager_row, detail, toast, toast ? 1.0f : 0.0f);
         draw_mouse_cursor();
         return;
     }
