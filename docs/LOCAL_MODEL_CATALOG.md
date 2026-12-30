@@ -1,52 +1,34 @@
 # Local model catalog — Qwen 4B + DeepSeek Coder
 
-## Decision
+Two single-file GGUF profiles are pinned in the native catalog. Only one model should be resident at a time.
 
-The Workbench now has two built-in *model profiles* in its host-side catalog. The application is intended to load **one model at a time** through the shared local GGUF runtime. This does not embed either model's weights and does not yet constitute a working inference adapter or PS4 build.
-
-| Profile ID | Model | Role | GGUF quantization | Approximate file size | Initial context |
+| ID | Model | Role | Quantization | Exact file size | Test context |
 |---|---|---|---|---:|---:|
-| `qwen3-4b-instruct-2507` | Qwen3-4B-Instruct-2507 | General assistant + coding | Q4_K_M | 2.5 GB | 4K |
-| `deepseek-coder-6.7b-instruct` | DeepSeek-Coder-6.7B-Instruct | Coding specialist | Q4_K_M | 3.8 GB | 4K |
+| `qwen3-4b-instruct-2507` | Qwen3-4B-Instruct-2507 | General assistant + coding | Q4_K_M | 2,497,278,784 bytes | 4K |
+| `deepseek-coder-6.7b-instruct` | DeepSeek-Coder-6.7B-Instruct | Coding specialist | Q4_K_M | 4,082,888,000 bytes | 4K |
 
-The sizes are planning estimates, not pinned artifact sizes or integrity checks. The loader must verify the exact file size and SHA-256 for the selected GGUF before loading.
+## Pinned downloads
 
-## Candidate sources and licensing
+- Qwen GGUF: [a-ivanovitch/Qwen3-4B-Instruct-2507-GGUF](https://huggingface.co/a-ivanovitch/Qwen3-4B-Instruct-2507-GGUF), revision `f2bcc9ea86abdd9e576d83e1c9e350ce7c893ebc`, SHA-256 `e0cf720a7bf6e7c1d48e47a8c09021787f2714c4e9a28bea9b4160d824976046`. Original Qwen license: Apache-2.0; preserve license and quantization notices.
+- DeepSeek GGUF: [tensorblock/deepseek-coder-6.7b-instruct-GGUF](https://huggingface.co/tensorblock/deepseek-coder-6.7b-instruct-GGUF), revision `a10eb4449281f900bac2ef11e5f12f5f15c2fe04`, SHA-256 `0ed96b7f16d0d35b1771473d75586c50ab4359d9a3c905366ae613912c89d890`. The model is governed by the separate DeepSeek Model License.
 
-### Qwen3-4B-Instruct-2507
+The native downloader verifies exact size, GGUF magic, and SHA-256 before atomic installation. See [PS4 model downloads](MODEL_DOWNLOAD_PS4.md).
 
-- Upstream model: [Qwen/Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507)
-- GGUF candidate: [unsloth/Qwen3-4B-Instruct-2507-GGUF](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF)
-- Candidate file: `Qwen3-4B-Instruct-2507-Q4_K_M.gguf`
-- Upstream model license: Apache-2.0. The GGUF conversion is a modified/quantized artifact; retain the required license and modification notices with the model.
-- This is the general Instruct model, not a coder-only fine-tune. It is the primary general assistant candidate.
+## Runtime limits
 
-### DeepSeek-Coder-6.7B-Instruct
+- Exactly one model resident at a time.
+- 4K is a conservative test context, not a performance guarantee.
+- Weights remain external to the PKG and Git repository.
+- GGUF downloads do not make the files loadable; the llama.cpp backend remains separate from Garlic's custom runtime.
+- DeepSeek 6.7B may exceed PS4's practical memory budget and must be benchmarked before being advertised as usable.
 
-- Upstream model: [deepseek-ai/deepseek-coder-6.7b-instruct](https://huggingface.co/deepseek-ai/deepseek-coder-6.7b-instruct)
-- GGUF candidate: [tensorblock/deepseek-coder-6.7b-instruct-GGUF](https://huggingface.co/tensorblock/deepseek-coder-6.7b-instruct-GGUF)
-- Candidate file: `deepseek-coder-6.7b-instruct-Q4_K_M.gguf`
-- The upstream card states that the model is subject to the separate DeepSeek Model License and supports commercial use. Review and ship the model license text with any redistributed weights; do not infer that the code repository's MIT license covers the weights.
-- This is a coding-specialist comparison model. Its larger file and runtime footprint make it a secondary PS4 candidate.
+## Status
 
-## Runtime and safety constraints
-
-- Exactly one model may be resident at a time. Switching models must unload the active runtime before opening another model.
-- Model weights remain external to the Git repository and PKG. The user selects a local GGUF path; no cloud inference, remote model server, or automatic download is part of normal operation.
-- Both profiles start at 4K context as a conservative *test setting*, not a measured PS4 guarantee.
-- Benchmark 2K, 4K, and 8K contexts on the host, then on the console. Record peak resident memory, load time, tokens/sec, and cancellation behavior.
-- Admission control must account for model tensors, KV cache, compute buffers, UI/workspace memory, and a system safety reserve.
-- Do not enable both runtimes simultaneously and do not replace Garlic until host inference, PS4 cross-build, and device acceptance gates pass.
-
-## Implementation status
-
-- [x] Add immutable C model catalog with stable profile IDs and candidate metadata.
-- [x] Add host unit tests for catalog lookup, bounds, role flags, and candidate ordering/size estimates.
-- [ ] Connect catalog selection to the model picker UI.
-- [ ] Implement the llama.cpp GGUF adapter behind `WbModelBackendOps`.
-- [ ] Run actual host inference with both exact GGUF artifacts.
-- [ ] Pin exact artifact revisions, byte sizes, SHA-256 hashes, and license files.
-- [ ] Cross-build and test on PS4 Slim.
-- [ ] Measure whether DeepSeek 6.7B is practical on the console.
-
-The catalog is metadata only: it does not download, validate, load, or execute either model yet.
+- [x] Immutable IDs and pinned artifact metadata.
+- [x] Catalog download entry point.
+- [x] HTTP Range resume for partial downloads.
+- [x] Exact byte count, GGUF magic, and SHA-256 validation before install.
+- [x] Portable SHA-256 known-answer test added.
+- [ ] Model Manager UI, visible progress, and cancellation.
+- [ ] Live Hugging Face redirect/Xet and network tests on PS4.
+- [ ] GGUF runtime adapter and model memory acceptance.
