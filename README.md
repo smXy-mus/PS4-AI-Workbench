@@ -27,6 +27,9 @@ Implemented on `qwen-coder-spike` (PR #1 targets `workbench-gui`):
 - Native explorer, bounded text preview, manual text editing, backup-protected save, and one-step undo/redo.
 - DualShock 4 controls, USB keyboard shortcuts, and native USB mouse pointer/click/wheel support.
 - Workspace root: `/data/workbench`.
+- Model Manager UI: Ctrl+M opens pinned Qwen 4B / DeepSeek Coder 6.7B HTTPS downloads with background progress and SHA-256 verification.
+- Workspace agent tools list, read (up to 64 KiB), search, and stage full-file change proposals; changes require diff review and explicit Apply.
+- Qwen/DeepSeek GGUF runtime loading is not yet integrated; the current resident inference adapter still targets Garlic's bundled model format.
 
 Host CI stages the overlay twice to check idempotence, runs `scripts/test_garlic_bridge.py` against the patched Garlic sources, compiles the portable modules against host stubs/headers, and runs 12 CTest targets. A separate OpenOrbis workflow builds and validates a test-title PKG; a successful build is not a PS4 launch test.
 
