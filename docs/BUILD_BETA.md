@@ -8,6 +8,7 @@ The first device-test package uses Garlic's separate test title so it does not r
 - OpenOrbis PS4Toolchain under `$GARLIC_TOOLCHAIN/OpenOrbis/PS4Toolchain` (or the default `vendor/garlic-llm/toolchain/OpenOrbis/PS4Toolchain`).
 - Zig at `$GARLIC_TOOLCHAIN/zig/zig`.
 - Linux `create-gp4` and `PkgTool.Core` tools from the OpenOrbis toolchain.
+- OpenSSL 1.1 compatibility library (`libssl1.1`) for the pinned OpenOrbis `PkgTool.Core` runtime on Ubuntu 24.04.
 
 ## Build
 
