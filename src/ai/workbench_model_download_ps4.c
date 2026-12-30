@@ -69,3 +69,4 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
 done:if(fp)fclose(fp);close_request(req,conn,tpl);return result;
 }
 int wb_model_download_catalog(const char*model_id,WbModelDownloadProgress progress,void*user){const WbModelCatalogEntry*m=wb_model_catalog_find(model_id);if(!m)return -10;return wb_model_download_https_verified(m->download_url,m->filename,m->approximate_file_bytes,m->sha256,progress,user);}
+int wb_model_verify_catalog_file(const char*model_id){const WbModelCatalogEntry*m=wb_model_catalog_find(model_id);char path[256];if(!m)return -10;if(snprintf(path,sizeof(path),"%s/%s",WB_MODEL_DIR,m->filename)>=(int)sizeof(path))return -3;return verify_file(path,m->approximate_file_bytes,m->sha256);}
