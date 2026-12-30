@@ -18,6 +18,7 @@
 #define WB_INPUT_CTRL_R     0x00000100u
 #define WB_INPUT_CTRL_ENTER 0x00010000u
 #define WB_INPUT_CTRL_E     0x00020000u
+#define WB_INPUT_CTRL_M     0x00040000u
 
 typedef struct WbMouseState {
     int dx;
