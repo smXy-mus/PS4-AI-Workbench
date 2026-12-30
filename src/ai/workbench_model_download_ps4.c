@@ -143,12 +143,12 @@ static CURLcode configure_curl(CURL *curl,const char *url,WbCurlTransfer *transf
  WB_SETOPT(CURLOPT_XFERINFOFUNCTION,curl_progress);
  WB_SETOPT(CURLOPT_XFERINFODATA,transfer);
  WB_SETOPT(CURLOPT_NOPROGRESS,0L);
- if(resume)WB_SETOPT(CURLOPT_RESUME_FROM_LARGE,(curl_off_t)resume);
+ if(resume){char range[64];snprintf(range,sizeof(range),"%llu-",(unsigned long long)resume);WB_SETOPT(CURLOPT_RANGE,range);}
 #undef WB_SETOPT
  return CURLE_OK;
 }
 static int perform_transfer(const char *url,FILE *fp,uint64_t base,uint64_t expected,
- WbModelDownloadProgress progress,void *user,uint64_t resume,long *http_status){
+ WbModelDownloadProgress progress,void *user,uint64_t resume,long *http_status,uint64_t *written){
  CURL *curl;CURLcode rc;char *effective=NULL;WbCurlTransfer transfer;
  memset(&transfer,0,sizeof(transfer));
  transfer.file=fp;transfer.base=base;transfer.expected=expected;
@@ -162,14 +162,15 @@ static int perform_transfer(const char *url,FILE *fp,uint64_t base,uint64_t expe
  }else url_host(url,g_last_http_host,sizeof(g_last_http_host));
  if(rc!=CURLE_OK)g_last_http_errno=(int)rc;
  curl_easy_cleanup(curl);
- if(rc==CURLE_ABORTED_BY_CALLBACK&&download_cancelled())return -5;
+ if(written)*written=transfer.written;
+ if(download_cancelled())return -5;
  if(rc!=CURLE_OK)return -260000000-(int)rc;
- return (int)(transfer.written>INT32_MAX?INT32_MAX:transfer.written);
+ return 0;
 }
 int wb_model_download_https_verified(const char*url,const char*filename,uint64_t expected_size,const char*expected_sha256,WbModelDownloadProgress progress,void*user){
  char final_path[256],part_path[264];
  int result=-1,append=0,init_result,transfer_result;
- uint64_t existing=0,received=0;
+ uint64_t existing=0,received=0,transferred=0;
  long status=0;
  FILE*fp=NULL;
  struct stat st;
@@ -189,7 +190,7 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  init_result=http_initialize();if(init_result!=0)return init_result;
  append=existing>0;
  fp=fopen(part_path,append?"ab":"wb");if(!fp)return -28;
- transfer_result=perform_transfer(url,fp,existing,expected_size,progress,user,existing,&status);
+ transfer_result=perform_transfer(url,fp,existing,expected_size,progress,user,existing,&status,&transferred);
  if(fflush(fp)!=0||fsync(fileno(fp))!=0){fclose(fp);fp=NULL;return -32;}
  if(fclose(fp)!=0){fp=NULL;return -32;}fp=NULL;
  if(transfer_result<0){result=transfer_result;goto done;}
@@ -197,7 +198,7 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
   /* The server ignored Range. Discard the mixed file and retry from byte zero. */
   fp=fopen(part_path,"wb");if(!fp)return -28;
   status=0;
-  transfer_result=perform_transfer(url,fp,0,expected_size,progress,user,0,&status);
+  transfer_result=perform_transfer(url,fp,0,expected_size,progress,user,0,&status,&transferred);
   if(fflush(fp)!=0||fsync(fileno(fp))!=0){fclose(fp);fp=NULL;return -32;}
   if(fclose(fp)!=0){fp=NULL;return -32;}fp=NULL;
   if(transfer_result<0){result=transfer_result;goto done;}
@@ -205,7 +206,7 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  }
  if(status!=200&&status!=206){result=-1000-(int)status;goto done;}
  if(status==206&&!append&&existing==0){result=-27;goto done;}
- received=existing+(uint64_t)transfer_result;
+ received=existing+transferred;
  if(expected_size&&received!=expected_size){result=-33;goto done;}
  {int verify_result=verify_file(part_path,expected_size,expected_sha256);if(verify_result!=0){result=-40+verify_result;goto done;}}
  if(rename(part_path,final_path)!=0){result=-34;goto done;}
