@@ -275,6 +275,75 @@ int wb_agent_parse_completion(const char *json, size_t length, WbAgentReply *rep
     return 1;
 }
 
+
+int wb_agent_parse_local_reply(const char *json, size_t length, WbAgentReply *reply) {
+    Json j;
+    Value root, answer, tool_call, name, arguments;
+    if (!json || !reply || !length || length > WB_AGENT_RESPONSE_MAX) return 0;
+    memset(reply, 0, sizeof(*reply));
+    j.p = json; j.n = length; j.pos = 0;
+    if (!value(&j, &root, 0) || root.type != 'o') return 0;
+    ws(&j);
+    if (j.pos != j.n) return 0;
+    if (object_get(&j, root, "answer", &answer)) {
+        if (!copy_string(&j, answer, reply->content, sizeof(reply->content), 1)) return 0;
+        return !object_get(&j, root, "tool_call", &tool_call);
+    }
+    if (!object_get(&j, root, "tool_call", &tool_call) || tool_call.type != 'o' ||
+        !object_get(&j, tool_call, "name", &name) ||
+        !copy_string(&j, name, reply->calls[0].name,
+                     sizeof(reply->calls[0].name), 0) ||
+        !object_get(&j, tool_call, "arguments", &arguments) ||
+        arguments.type != 'o') return 0;
+    {
+        size_t n = arguments.end - arguments.start;
+        if (n >= sizeof(reply->calls[0].arguments)) return 0;
+        memcpy(reply->calls[0].arguments, json + arguments.start, n);
+        reply->calls[0].arguments[n] = 0;
+    }
+    snprintf(reply->calls[0].id, sizeof(reply->calls[0].id), "%s", "gguf_local_1");
+    reply->call_count = 1;
+    reply->has_tool_calls = 1;
+    return 1;
+}
+
+int wb_agent_wrap_local_reply(const char *json, size_t length,
+                              char *completion_json, size_t capacity) {
+    WbAgentReply reply;
+    size_t n = 0;
+    char message[WB_AGENT_ARGUMENTS_MAX + 512];
+    if (!completion_json || !capacity ||
+        !wb_agent_parse_local_reply(json, length, &reply)) return 0;
+    completion_json[0] = 0;
+    if (!append_char(completion_json, capacity, &n, '{') ||
+        !append_json_string(completion_json, capacity, &n, "choices") ||
+        !append_char(completion_json, capacity, &n, ':') ||
+        !append_char(completion_json, capacity, &n, '[') ||
+        !append_char(completion_json, capacity, &n, '{') ||
+        !append_json_string(completion_json, capacity, &n, "message") ||
+        !append_char(completion_json, capacity, &n, ':')) return 0;
+    if (reply.has_tool_calls) {
+        if (!wb_agent_format_assistant_calls(&reply, message, sizeof(message)) ||
+            strlen(message) >= capacity - n) return 0;
+        memcpy(completion_json + n, message, strlen(message));
+        n += strlen(message); completion_json[n] = 0;
+    } else {
+        if (!append_char(completion_json, capacity, &n, '{') ||
+            !append_json_string(completion_json, capacity, &n, "content") ||
+            !append_char(completion_json, capacity, &n, ':') ||
+            !append_json_string(completion_json, capacity, &n, reply.content) ||
+            !append_char(completion_json, capacity, &n, ',') ||
+            !append_json_string(completion_json, capacity, &n, "tool_calls") ||
+            !append_char(completion_json, capacity, &n, ':') ||
+            !append_char(completion_json, capacity, &n, '[') ||
+            !append_char(completion_json, capacity, &n, ']') ||
+            !append_char(completion_json, capacity, &n, '}')) return 0;
+    }
+    return append_char(completion_json, capacity, &n, '}') &&
+           append_char(completion_json, capacity, &n, ']') &&
+           append_char(completion_json, capacity, &n, '}');
+}
+
 int wb_agent_format_assistant_calls(const WbAgentReply *reply, char *out, size_t capacity) {
     size_t n = 0;
     if (!reply || !out || !capacity || !reply->has_tool_calls || reply->call_count != 1) return 0;
