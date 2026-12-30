@@ -155,6 +155,22 @@ for required in (
     assert required in ui, f"Model Manager UI missing: {required}"
 assert "WB_INPUT_CTRL_M" in input_h
 assert "case 16: pressed |= WB_INPUT_CTRL_M;" in input_c
+assert "(void)sceSysmoduleLoadModule(ORBIS_SYSMODULE_KEYBOARD);" in input_c
+assert "(void)sceKeyboardInit();" in input_c
+main_patch = (ROOT / "scripts" / "patch_garlic_main.py").read_text(encoding="utf-8")
+for required in (
+    "wb_app_handle(wb_buttons, keyboard)",
+    "ORBIS_PAD_BUTTON_CROSS",
+    "ORBIS_PAD_BUTTON_CIRCLE",
+    "ORBIS_PAD_BUTTON_UP",
+    "ORBIS_PAD_BUTTON_DOWN",
+    "ORBIS_PAD_BUTTON_LEFT",
+    "ORBIS_PAD_BUTTON_RIGHT",
+):
+    assert required in main_patch, f"DualShock 4 input bridge missing: {required}"
+assert "#define WB_NET_POOL_SIZE (1024u*1024u)" in downloader
+assert "malloc(WB_DOWNLOAD_CHUNK)" in downloader
+assert "uint8_t buffer[WB_DOWNLOAD_CHUNK]" not in downloader
 assert "read each relevant text file with read_workspace_file" in api_run
 assert "propose_update_file or propose_create_file" in api_run
 assert "65536 bytes per file" in api_run
