@@ -35,7 +35,7 @@ fi
 
 # Build the pinned CPU-only GGUF runtime for the same OpenOrbis sysroot
 # used by Garlic, then make its archives available to build_chat.py's final link.
-if [[ ! -d "$ROOT/vendor/llama.cpp/.git" ]]; then
+if ! git -C "$ROOT/vendor/llama.cpp" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "Pinned llama.cpp checkout is missing; GGUF runtime cannot be linked." >&2
   exit 5
 fi
