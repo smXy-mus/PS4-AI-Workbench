@@ -49,6 +49,8 @@ if(LLAMA_CPP_SOURCE_DIR)
  target_link_libraries(workbench_llama_backend PUBLIC workbench_core PRIVATE llama Threads::Threads)
  target_compile_definitions(workbench_llama_backend PRIVATE
   WB_LLAMA_CPP_PIN="7bbd213072979b31829186d401fdfd8bd917e655")
+ add_executable(workbench_llama_backend_smoke tests/workbench_llama_backend_smoke.cpp)
+ target_link_libraries(workbench_llama_backend_smoke PRIVATE workbench_llama_backend)
 endif()
 include(CTest)
 if(BUILD_TESTING)
