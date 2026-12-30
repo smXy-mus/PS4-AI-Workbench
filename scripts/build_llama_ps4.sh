@@ -9,7 +9,7 @@ LLAMA_SOURCE="$(printenv LLAMA_CPP_SOURCE_DIR || printf '%s' "$ROOT/vendor/llama
 BUILD="$ROOT/build/llama-ps4"
 WRAPPERS="$BUILD/wrappers"
 
-if [[ -d "$LLAMA_SOURCE/.git" ]]; then
+if git -C "$LLAMA_SOURCE" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     ACTUAL_LLAMA_REV="$(git -C "$LLAMA_SOURCE" rev-parse HEAD)"
     EXPECTED_LLAMA_REV="7bbd213072979b31829186d401fdfd8bd917e655"
     if [[ "$ACTUAL_LLAMA_REV" != "$EXPECTED_LLAMA_REV" ]]; then
