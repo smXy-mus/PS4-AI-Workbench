@@ -129,7 +129,7 @@ static void model_download_collect(void) {
         pthread_mutex_lock(&model_download_lock);
         model_download_state = 0;
         pthread_mutex_unlock(&model_download_lock);
-        toast = result == 0 ? "Model downloaded and SHA-256 verified" : "Download failed; partial file retained for retry";
+        toast = result == 0 ? "Model downloaded and SHA-256 verified" : (result == -5 ? "Download cancelled; partial file retained for retry" : "Download failed; partial file retained for retry");
     }
 }
 
@@ -707,6 +707,7 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
         if (pressed & (WB_INPUT_CIRCLE | WB_INPUT_LEFT)) { model_manager_open = 0; assistant_home = 1; return; }
         if (pressed & WB_INPUT_UP) { if (model_selected > 0) --model_selected; return; }
         if (pressed & WB_INPUT_DOWN) { if (model_selected < 1) ++model_selected; return; }
+        if ((pressed & 0x00000040u) && model_download_state == 1) { wb_model_download_cancel(); toast = "Cancellation requested · keeping partial download"; return; }
         if (pressed & WB_INPUT_CROSS) { model_download_start(); return; }
         if (pressed & 0x00000004u) { active = 0; return; }
         return;
@@ -770,7 +771,7 @@ void wb_app_draw(void) {
         received = model_download_received; total = model_download_total;
         state = model_download_state; result = model_download_result;
         pthread_mutex_unlock(&model_download_lock);
-        if (state == 1 && total) snprintf(detail, sizeof(detail), "Downloading %s\n%llu / %llu bytes · %llu%%\n\nKeep the console powered on. Download runs in the background.", model_download_id, (unsigned long long)received, (unsigned long long)total, (unsigned long long)((received * 100u) / total));
+        if (state == 1 && total) snprintf(detail, sizeof(detail), "Downloading %s\n%llu / %llu bytes · %llu%%\n\nKeep the console powered on. Download runs in the background. Press Square to cancel safely.", model_download_id, (unsigned long long)received, (unsigned long long)total, (unsigned long long)((received * 100u) / total));
         else if (state == 2) snprintf(detail, sizeof(detail), "%s\nResult code: %d\n\nVerified files are stored under /data/ai-workbench/models/. Downloads are not yet connected to a GGUF inference runtime.", result == 0 ? "Download verified successfully." : "Download failed; a partial file may be resumed.", result);
         else snprintf(detail, sizeof(detail), "Qwen: 2.50 GB · general assistant and coding\nDeepSeek Coder: 4.08 GB · coding specialist\n\nSelect a model and press Cross to download. HTTPS + SHA-256 verification. Only one download at a time.");
         SetRow rows[2] = {{q->display_name, "Q4_K_M · 2.50 GB · general + coding", NULL, SR_ACTION, 0},
