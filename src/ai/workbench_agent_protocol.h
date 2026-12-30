@@ -41,6 +41,12 @@ extern "C" {
  * Returns 1 for a structurally valid completion, 0 for malformed/oversized data.
  */
 int wb_agent_parse_completion(const char *json, size_t length, WbAgentReply *reply);
+/* Parse the strict JSON envelope emitted by the local GGUF adapter. A reply is
+ * either {"answer":"..."} or {"tool_call":{"name":"...","arguments":{...}}}.
+ * The parser converts it into the same bounded agent reply used by Garlic. */
+int wb_agent_parse_local_reply(const char *json, size_t length, WbAgentReply *reply);
+int wb_agent_wrap_local_reply(const char *json, size_t length,
+                              char *completion_json, size_t capacity);
 /* Parse a bounded OpenAI-style messages array for the local GGUF backend.
  * Only system/user/assistant/tool roles with string content are accepted. */
 int wb_agent_parse_messages(const char *json, WbAgentChatMessage *messages,
