@@ -127,18 +127,22 @@ assert "workbench_llama_backend.h" in overlay and "workbench_model_backend.c" in
 
 # Keep the PS4 HTTP downloader aligned with the OpenOrbis header contract.
 downloader = (ROOT / "src" / "ai" / "workbench_model_download_ps4.c").read_text(encoding="utf-8")
-assert "#include <stdbool.h>" in downloader
-assert "sceHttpSetAutoRedirect(tpl, false)" in downloader
-assert "sceHttpGetAllResponseHeaders(req,&raw,&raw_size)" in downloader
-assert "static char g_last_http_host[256];" in downloader
+assert "#include <curl/curl.h>" in downloader
+assert "CURLOPT_SSL_VERIFYPEER,1L" in downloader
+assert "CURLOPT_SSL_VERIFYHOST,2L" in downloader
+assert 'CURLOPT_PROTOCOLS_STR,"https"' in downloader
+assert 'CURLOPT_REDIR_PROTOCOLS_STR,"https"' in downloader
+assert "CURLOPT_CAINFO,WB_CA_BUNDLE_PATH" in downloader
+assert "CURLOPT_FOLLOWLOCATION,1L" in downloader
+assert "CURLOPT_RANGE,range" in downloader
+assert "curl_easy_perform(curl)" in downloader
 assert "wb_model_download_last_host(void)" in downloader
-assert "snprintf(g_last_http_host,sizeof(g_last_http_host),\"%s\",host_a)" in downloader
+assert "wb_model_download_last_error(void)" in downloader
+assert "sceHttpSendRequest" not in downloader
+assert "sceHttpGetLastErrno" not in downloader
 assert "state == 2 && result <= -260000000" in ui
 assert "wb_model_download_last_host()" in ui
 assert "load_state == 3 && state != 2" in ui
-assert 'strncmp(out,"https://",8)==0' in downloader
-assert "if(++redirects>8)" in downloader
-assert 'fprintf(stderr,"[WB-DL] redirect %d: %s -> %s\\n"' in downloader
 assert 'memcmp(magic,"GGUF",4)!=0' in downloader
 assert "wb_sha256_final(&c,digest)" in downloader
 
