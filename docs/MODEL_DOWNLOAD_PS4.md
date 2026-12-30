@@ -18,3 +18,14 @@ Pinned artifact metadata:
 This is the native download/verification service layer, not yet a finished Model Manager screen. UI controls, visible progress, and cancellation are not wired. Hugging Face redirect/Xet delivery and interrupted-transfer recovery require live PS4 testing. The GGUF runtime adapter is separate; successful download does not prove either model can load on the console. DeepSeek 6.7B may exceed practical memory limits. Downloading both uses about 6.58 GB before runtime overhead.
 
 Garlic's bundled 27B model uses a different native format and cannot load these GGUF files.
+
+
+## Workbench UI and file-editing workflow
+
+The Model Manager screen is connected to the native downloader. Open it from the assistant home screen with **Ctrl+M** (or click **Model manager**), select Qwen or DeepSeek, and press Cross. The transfer runs on a background thread so the UI remains responsive; byte progress is displayed. Only one model download may run at a time. A completed file is accepted only after the downloader's size, GGUF signature, and SHA-256 checks.
+
+For workspace editing, open **Workspace** first. Put the text files to work on under `/data/workbench`. Return to the assistant and ask for the requested change. The agent is instructed to list and read relevant files, search references when useful, and stage complete file-change proposals rather than merely printing replacement code. Open Review with **Ctrl+R**, inspect the diff, then confirm Apply. Original files are not overwritten by the model's tool call itself.
+
+The current file-tool limit is 64 KiB per text file. Binary files and larger files are not passed as text; the assistant must explain that limit rather than fabricate file contents. The proposal queue is bounded and changes remain staged until explicit user approval.
+
+**Important:** the Qwen and DeepSeek entries are currently downloadable GGUF artifacts only. The existing Garlic resident-model adapter still runs Garlic's bundled model format. A GGUF inference backend and model-selection/runtime loading path are not yet implemented, so these two downloads cannot yet be selected as active inference models. The file-editing tool loop is present for the currently resident Garlic model.
