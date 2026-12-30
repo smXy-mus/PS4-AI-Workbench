@@ -119,15 +119,15 @@ if(MBEDTLS_SOURCE_DIR AND CURL_SOURCE_DIR)
  # against this SDK, so provide the known socket/time ABI facts explicitly.
  # These definitions are scoped to curl only; they do not alter the app ABI.
  set(_wb_curl_platform_defs
-  HAVE_SYS_SOCKET_H=1 HAVE_SYS_TIME_H=1 HAVE_STRUCT_TIMEVAL=1
+  HAVE_SYS_SOCKET_H=1 HAVE_NETINET_IN_H=1 HAVE_ARPA_INET_H=1
+  HAVE_UNISTD_H=1 HAVE_SYS_TIME_H=1 HAVE_STRUCT_TIMEVAL=1
   HAVE_RECV=1 HAVE_SEND=1
   RECV_TYPE_ARG1=int RECV_TYPE_ARG2=void* RECV_TYPE_ARG3=size_t
   RECV_TYPE_ARG4=int RECV_TYPE_RETV=ssize_t
   SEND_TYPE_ARG1=int SEND_QUAL_ARG2= SEND_TYPE_ARG2=const\ void*
   SEND_TYPE_ARG3=size_t SEND_TYPE_ARG4=int SEND_TYPE_RETV=ssize_t
   SIZEOF_CURL_OFF_T=8 CURL_TYPEOF_CURL_OFF_T=int64_t
-  CURL_SUFFIX_CURL_OFF_T=LL CURL_SUFFIX_CURL_OFF_TU=ULL
-  CURL_FORMAT_CURL_OFF_T=lld CURL_FORMAT_CURL_OFF_TU=llu)
+  CURL_SUFFIX_CURL_OFF_T=LL CURL_SUFFIX_CURL_OFF_TU=ULL)
  add_subdirectory(${CURL_SOURCE_DIR} ${CMAKE_BINARY_DIR}/curl EXCLUDE_FROM_ALL)
  if(TARGET libcurl_static)
   target_compile_definitions(libcurl_static PRIVATE ${_wb_curl_platform_defs})
