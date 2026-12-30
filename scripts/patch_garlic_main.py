@@ -124,10 +124,11 @@ if missing:
 # The Workbench must boot to its own UI even on a clean install with no legacy
 # Garlic weights present; Model Manager loads the downloaded GGUF afterwards.
 if "static int wb_garlic_model_ready;" not in text:
-    main_anchor = "int main(void) {"
-    if text.count(main_anchor) != 1:
+    model_state_anchor = '#include "workbench_app.h"'
+    if text.count(model_state_anchor) != 1:
         raise SystemExit("Cannot safely declare optional Garlic model state")
-    text = text.replace(main_anchor, "static int wb_garlic_model_ready;\n\n" + main_anchor, 1)
+    text = text.replace(model_state_anchor,
+        model_state_anchor + "\\nstatic int wb_garlic_model_ready;", 1)
 
 if "GGUF-first startup: legacy Garlic model is not required" not in text:
     start_marker = "    model_choose();"
@@ -180,6 +181,18 @@ text = text.replace(
 text = text.replace(
     "if (!generating && inj_ask_ready) {",
     "if (wb_garlic_model_ready && !generating && inj_ask_ready) {")
+
+# Workbench is the default landing screen for a clean GGUF-first install.
+loop_anchor = "    uint32_t prev = 0;\\n    int scroll_held = 0;\\n    for (;;) {"
+loop_replacement = """    uint32_t prev = 0;
+    int scroll_held = 0;
+    wb_app_toggle();
+    if (wb_app_active()) ui_backdrop_save();
+    for (;;) {"""
+if "wb_app_toggle();\\n    if (wb_app_active()) ui_backdrop_save();" not in text:
+    if text.count(loop_anchor) != 1:
+        raise SystemExit("Cannot safely locate main loop for Workbench auto-launch")
+    text = text.replace(loop_anchor, loop_replacement, 1)
 
 main.write_text(text, encoding="utf-8")
 
@@ -381,6 +394,11 @@ static int wb_local_agent_cancelled(void *opaque) {
 }
 
 static void wb_run_local_agent_task(const char *task) {
+    /* A clean install has no legacy Garlic weights: require GGUF activation. */
+    if (!wb_app_model_ready() && !wb_garlic_model_ready) {
+        wb_app_set_agent_result("No model is active. Open Model Manager and load a verified GGUF first.", 0, 0);
+        return;
+    }
     /* Once a verified GGUF is activated in Model Manager, route chat to the
      * llama.cpp backend instead of Garlic's built-in proprietary model. */
     if (wb_app_model_ready()) {
