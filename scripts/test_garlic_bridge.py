@@ -169,6 +169,7 @@ for required in (
     "ORBIS_PAD_BUTTON_RIGHT",
 ):
     assert required in main_patch, f"DualShock 4 input bridge missing: {required}"
+assert "#include <stdlib.h>" in downloader
 assert "#define WB_NET_POOL_SIZE (1024u*1024u)" in downloader
 assert "malloc(WB_DOWNLOAD_CHUNK)" in downloader
 assert "uint8_t buffer[WB_DOWNLOAD_CHUNK]" not in downloader
