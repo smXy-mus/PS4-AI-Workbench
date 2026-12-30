@@ -73,6 +73,13 @@ static int http_initialize(void){
 }
 static int safe_filename(const char*n){const char*p;if(!n||!*n||strstr(n,"..")||strchr(n,'/')||strchr(n,'\\')||strlen(n)>120)return 0;for(p=n;*p;++p)if((unsigned char)*p<32)return 0;return 1;}
 static void close_request(int r,int c,int t){if(r>0)(void)sceHttpDeleteRequest(r);if(c>0)(void)sceHttpDeleteConnection(c);if(t>0)(void)sceHttpDeleteTemplate(t);}
+static void url_host(const char *url,char *out,size_t cap){
+ const char *p,*end;size_t n;
+ if(!out||cap==0)return;out[0]='\\0';if(!url)return;
+ p=strstr(url,"://");p=p?p+3:url;end=p;
+ while(*end&&*end!='/'&&*end!='?'&&*end!='#')++end;
+ n=(size_t)(end-p);if(n>=cap)n=cap-1u;memcpy(out,p,n);out[n]='\\0';
+}
 static int response_location(int req,char *out,size_t cap){
  char *raw=NULL,*line,*end;size_t raw_size=0,n;int rc;
  if(!out||cap<2)return -1;out[0]='\\0';
@@ -107,7 +114,7 @@ static int verify_file(const char*path,uint64_t expected_size,const char*expecte
  wb_sha256_final(&c,digest);wb_sha256_hex(digest,hex);return expected_sha&&strcmp(hex,expected_sha)!=0?-4:0;
 }
 int wb_model_download_https_verified(const char*url,const char*filename,uint64_t expected_size,const char*expected_sha256,WbModelDownloadProgress progress,void*user){
- char final_path[256],part_path[264],range[64],current_url[4096],next_url[4096];
+ char final_path[256],part_path[264],range[64],current_url[4096],next_url[4096],host_a[256],host_b[256];
  int tpl=-1,conn=-1,req=-1,status=0,len_type=0,result=-1,append=0,redirects=0;
  size_t content_length=0;
  uint8_t *buffer=NULL;
@@ -140,12 +147,12 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
   req=sceHttpCreateRequestWithURL(conn,ORBIS_METHOD_GET,current_url,0);if(req<0){result=-23;goto done;}
   if(existing){snprintf(range,sizeof(range),"bytes=%llu-",(unsigned long long)existing);if(sceHttpAddRequestHeader(req,"Range",range,0)<0){result=-24;goto done;}}
   /* Capture the request-local Orbis errno before deleting the request. */
-  {int send_result=sceHttpSendRequest(req,NULL,0);if(send_result<0){int last_errno=0;int errno_result=sceHttpGetLastErrno(req,&last_errno);fprintf(stderr,"[WB-DL] TLS/request failed host=%s errno-query=%d raw=%d\\n",strstr(current_url,"://")?current_url+8:current_url,errno_result,send_result);if(errno_result>=0){g_last_http_errno=last_errno;result=-260000000-(last_errno&0x00ffffff);}else result=-250000000-(send_result&0x00ffffff);goto done;}}
+  {int send_result=sceHttpSendRequest(req,NULL,0);if(send_result<0){int last_errno=0;int errno_result=sceHttpGetLastErrno(req,&last_errno);url_host(current_url,host_a,sizeof(host_a));fprintf(stderr,"[WB-DL] TLS/request failed host=%s errno-query=%d raw=%d\\n",host_a,errno_result,send_result);if(errno_result>=0){g_last_http_errno=last_errno;result=-260000000-(last_errno&0x00ffffff);}else result=-250000000-(send_result&0x00ffffff);goto done;}}
   if(sceHttpGetStatusCode(req,&status)<0){result=-26;goto done;}
   if(status==301||status==302||status==303||status==307||status==308){
    if(++redirects>8){result=-35;goto done;}
    if(response_location(req,next_url,sizeof(next_url))!=0){result=-35;goto done;}
-   fprintf(stderr,"[WB-DL] redirect %d: %s -> %s\\n",redirects,current_url,next_url);
+   url_host(current_url,host_a,sizeof(host_a));url_host(next_url,host_b,sizeof(host_b));fprintf(stderr,"[WB-DL] redirect %d: %s -> %s\\n",redirects,host_a,host_b);
    (void)sceHttpDeleteRequest(req);req=-1;(void)sceHttpDeleteConnection(conn);conn=-1;
    memcpy(current_url,next_url,strlen(next_url)+1u);
    continue;
