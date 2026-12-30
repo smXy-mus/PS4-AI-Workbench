@@ -320,6 +320,19 @@ static int wb_local_agent_cancelled(void *opaque) {
 }
 
 static void wb_run_local_agent_task(const char *task) {
+    /* Once a verified GGUF is activated in Model Manager, route chat to the
+     * llama.cpp backend instead of Garlic's built-in proprietary model. */
+    if (wb_app_model_ready()) {
+        char gguf_answer[WB_AGENT_CONTENT_MAX] = {0};
+        int ok = wb_app_model_complete(task, gguf_answer, sizeof(gguf_answer));
+        if (!ok) {
+            snprintf(gguf_answer, sizeof(gguf_answer),
+                     "GGUF inference failed or returned no text. Check model/context memory and try again.");
+        }
+        wb_app_set_agent_result(gguf_answer, ok, 0);
+        say("workbench: GGUF local completion %s", ok ? "completed" : "failed");
+        return;
+    }
     static const char system_prompt[] =
         "You are the general-purpose offline assistant inside PS4 AI Workbench. "
         "Answer questions, explain concepts, help with code and writing, and analyze workspace files when useful. "
