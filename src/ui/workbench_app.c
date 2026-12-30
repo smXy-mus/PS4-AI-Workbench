@@ -902,6 +902,7 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard) {
 
 void wb_app_draw(void) {
     if (!active) return;
+    model_load_collect();
     if (model_manager_open && !in_review && !in_preview) {
         const WbModelCatalogEntry *q = wb_model_catalog_get(0);
         const WbModelCatalogEntry *d = wb_model_catalog_get(1);
