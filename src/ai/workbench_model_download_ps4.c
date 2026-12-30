@@ -46,7 +46,7 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  char final_path[256],part_path[264],range[64];int tpl=-1,conn=-1,req=-1,status=0,len_type=0;size_t content_length=0;
  uint8_t buffer[WB_DOWNLOAD_CHUNK];uint64_t existing=0,received=0,total=0;FILE*fp=NULL;int result=-1,append=0;
  if(!url||strncmp(url,"https://",8)!=0||!safe_filename(filename)||!expected_sha256||strlen(expected_sha256)!=64)return -1;
- if(http_initialize()!=0)return -2;if(mkdir("/data/ai-workbench",0700)!=0&&errno!=EEXIST)return -3;if(mkdir(WB_MODEL_DIR,0700)!=0&&errno!=EEXIST)return -3;
+ if(http_initialize()!=0)return -2;if(download_cancelled())return -5;if(mkdir("/data/ai-workbench",0700)!=0&&errno!=EEXIST)return -3;if(mkdir(WB_MODEL_DIR,0700)!=0&&errno!=EEXIST)return -3;
  if(snprintf(final_path,sizeof(final_path),"%s/%s",WB_MODEL_DIR,filename)>=(int)sizeof(final_path)||snprintf(part_path,sizeof(part_path),"%s.part",final_path)>=(int)sizeof(part_path))return -3;
  if(verify_file(final_path,expected_size,expected_sha256)==0)return 0;
  {struct stat st;if(stat(part_path,&st)==0&&st.st_size>0)existing=(uint64_t)st.st_size;}
@@ -57,6 +57,7 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  conn=sceHttpCreateConnectionWithURL(tpl,url,1);if(conn<0)goto done;req=sceHttpCreateRequestWithURL(conn,ORBIS_METHOD_GET,url,0);if(req<0)goto done;
  if(existing){snprintf(range,sizeof(range),"bytes=%llu-",(unsigned long long)existing);if(sceHttpAddRequestHeader(req,"Range",range,0)<0)goto done;}
  if(sceHttpSendRequest(req,NULL,0)<0||sceHttpGetStatusCode(req,&status)<0)goto done;
+ if(download_cancelled()){result=-5;goto done;}
  if(existing&&status==206)append=1;else if(status==200){existing=0;append=0;}else goto done;
  if(sceHttpGetResponseContentLength(req,&len_type,&content_length)==0&&len_type==ORBIS_HTTP_CONTENTLEN_EXIST)total=(uint64_t)content_length+(append?existing:0);
  if(expected_size&&total&&total!=expected_size)goto done;
