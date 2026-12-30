@@ -15,7 +15,7 @@ Pinned artifact metadata:
 
 ## Limits still open
 
-This is the native download/verification service layer, not yet a finished Model Manager screen. UI controls, visible progress, and cancellation are not wired. Hugging Face redirect/Xet delivery and interrupted-transfer recovery require live PS4 testing. The GGUF runtime adapter is separate; successful download does not prove either model can load on the console. DeepSeek 6.7B may exceed practical memory limits. Downloading both uses about 6.58 GB before runtime overhead.
+The Model Manager UI and background transfer progress are wired. Cancellation is not implemented. Hugging Face redirect/Xet delivery and interrupted-transfer recovery still require live PS4 testing. The GGUF runtime adapter is separate; successful download does not prove either model can load on the console. DeepSeek 6.7B may exceed practical memory limits. Downloading both uses about 6.58 GB before runtime overhead.
 
 Garlic's bundled 27B model uses a different native format and cannot load these GGUF files.
 
