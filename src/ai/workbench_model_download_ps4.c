@@ -83,7 +83,7 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
 
  tpl=sceHttpCreateTemplate(g_http_ctx,WB_HTTP_AGENT,ORBIS_HTTP_VERSION_1_1,1);
  if(tpl<0)goto done;
- if(sceHttpSetAutoRedirect(tpl,true)<0)goto done;
+ if(sceHttpSetAutoRedirect(tpl, true)<0)goto done;
  conn=sceHttpCreateConnectionWithURL(tpl,url,1);
  if(conn<0)goto done;
  req=sceHttpCreateRequestWithURL(conn,ORBIS_METHOD_GET,url,0);
