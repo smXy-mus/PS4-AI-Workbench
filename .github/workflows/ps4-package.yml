@@ -3,11 +3,12 @@ name: PS4 beta PKG
 on:
   workflow_dispatch:
   push:
-    branches: [workbench-gui]
+    branches: [qwen-coder-spike]
     paths:
       - "src/**"
       - "scripts/**"
       - "docs/BUILD_BETA.md"
+      - "docs/MODEL_DOWNLOAD_PS4.md"
       - ".github/workflows/ps4-package.yml"
 
 permissions:
@@ -15,25 +16,58 @@ permissions:
 
 jobs:
   build-ps4-pkg:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: Checkout Workbench
         uses: actions/checkout@v4
-
-      - name: Bootstrap pinned Garlic and apply Workbench
-        run: bash scripts/bootstrap_garlic.sh
-
-      - name: Install host dependencies
+      - name: Checkout pinned mbedTLS
+        uses: actions/checkout@v4
+        with:
+          repository: Mbed-TLS/mbedtls
+          ref: v3.6.2
+          path: vendor/mbedtls
+          submodules: recursive
+      - name: Checkout pinned curl
+        uses: actions/checkout@v4
+        with:
+          repository: curl/curl
+          ref: 57495c64871d18905a0941db9196ef90bafe9a29
+          path: vendor/curl
+      - name: Checkout pinned llama.cpp
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: 7bbd213072979b31829186d401fdfd8bd917e655
+          path: vendor/llama.cpp
+          submodules: recursive
+      - name: Install GGUF cross-build tools
         run: |
           sudo apt-get update
+          sudo apt-get install -y cmake clang-18 lld-18 llvm-18
+          clang-18 --version
+          clang++-18 --version
+      - name: Bootstrap pinned Garlic and apply Workbench
+        run: bash scripts/bootstrap_garlic.sh
+      - name: Install host dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
           sudo apt-get install -y curl xz-utils tar python3 git libicu70
-          
+          # OpenOrbis PkgTool.Core is an older .NET native host and requires
+          # OpenSSL 1.1. Ubuntu 24.04 ships OpenSSL 3, so install the isolated
+          # compatibility runtime from Ubuntu's signed focal-security archive.
+          echo "deb [arch=amd64] https://security.ubuntu.com/ubuntu focal-security main" | sudo tee /etc/apt/sources.list.d/focal-compat.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libssl1.1
+          sudo rm -f /etc/apt/sources.list.d/focal-compat.list
+          sudo ldconfig
+          ldconfig -p | grep -F "libssl.so.1.1"
       - name: Install .NET runtime for PkgTool
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
-
       - name: Install OpenOrbis PS4 toolchain
         shell: bash
         run: |
@@ -51,7 +85,6 @@ jobs:
           test -x "$root/bin/linux/PkgTool.Core"
           test -f "$root/link.x"
           test -f "$root/samples/hello_world/sce_sys/about/right.sprx"
-
       - name: Install Zig compiler
         shell: bash
         run: |
@@ -62,30 +95,32 @@ jobs:
           cp -a /tmp/zig-linux-x86_64-0.13.0/. "$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/zig/"
           chmod +x "$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/zig/zig"
           "$GITHUB_WORKSPACE/vendor/garlic-llm/toolchain/zig/zig" version
-
-      - name: Build 27B test-title PKG
+      - name: Build 27B test-title PKG with downloader slice
         env:
           GARLIC_TOOLCHAIN: ${{ github.workspace }}/vendor/garlic-llm/toolchain
         run: bash scripts/build_beta_pkg.sh
-
-      - name: Verify package and calculate checksum
+      - name: Assemble ZIP with PKG, docs, and checksum
         id: pkg
         shell: bash
         run: |
           set -euo pipefail
           pkg="vendor/garlic-llm/build/chat/IV0000-PSAI00029_00-PS4LOCALAICHAT29.pkg"
+          release="release/PS4-AI-Workbench-GGUF-beta"
           test -s "$pkg"
-          sha256sum "$pkg" | tee pkg.sha256
-          echo "path=$pkg" >> "$GITHUB_OUTPUT"
-          echo "size=$(stat -c %s "$pkg")" >> "$GITHUB_OUTPUT"
-
-      - name: Upload installable PKG
+          mkdir -p "$release/docs"
+          cp "$pkg" "$release/"
+          cp docs/BUILD_BETA.md docs/MODEL_DOWNLOAD_PS4.md docs/LLAMA_GGUF_BACKEND.md "$release/docs/"
+          (cd "$release" && sha256sum *.pkg > SHA256SUMS)
+          mkdir -p release
+          (cd release && zip -qr PS4-AI-Workbench-GGUF-beta.zip PS4-AI-Workbench-GGUF-beta)
+          sha256sum release/PS4-AI-Workbench-GGUF-beta.zip
+          echo "path=release/PS4-AI-Workbench-GGUF-beta.zip" >> "$GITHUB_OUTPUT"
+          echo "size=$(stat -c %s release/PS4-AI-Workbench-GGUF-beta.zip)" >> "$GITHUB_OUTPUT"
+      - name: Upload installable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: PS4-AI-Workbench-27B-test-PKG
-          path: |
-            ${{ steps.pkg.outputs.path }}
-            pkg.sha256
+          name: PS4-AI-Workbench-GGUF-beta-ZIP
+          path: ${{ steps.pkg.outputs.path }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

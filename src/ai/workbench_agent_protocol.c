@@ -275,6 +275,78 @@ int wb_agent_parse_completion(const char *json, size_t length, WbAgentReply *rep
     return 1;
 }
 
+
+int wb_agent_parse_local_reply(const char *json, size_t length, WbAgentReply *reply) {
+    Json j;
+    Value root, answer, tool_call, name, arguments;
+    static unsigned local_tool_serial;
+    if (!json || !reply || !length || length > WB_AGENT_RESPONSE_MAX) return 0;
+    memset(reply, 0, sizeof(*reply));
+    j.p = json; j.n = length; j.pos = 0;
+    if (!value(&j, &root, 0) || root.type != 'o') return 0;
+    ws(&j);
+    if (j.pos != j.n) return 0;
+    if (object_get(&j, root, "answer", &answer)) {
+        if (!copy_string(&j, answer, reply->content, sizeof(reply->content), 0)) return 0;
+        return !object_get(&j, root, "tool_call", &tool_call);
+    }
+    if (!object_get(&j, root, "tool_call", &tool_call) || tool_call.type != 'o' ||
+        !object_get(&j, tool_call, "name", &name) ||
+        !copy_string(&j, name, reply->calls[0].name,
+                     sizeof(reply->calls[0].name), 0) ||
+        !object_get(&j, tool_call, "arguments", &arguments) ||
+        arguments.type != 'o') return 0;
+    {
+        size_t n = arguments.end - arguments.start;
+        if (n >= sizeof(reply->calls[0].arguments)) return 0;
+        memcpy(reply->calls[0].arguments, json + arguments.start, n);
+        reply->calls[0].arguments[n] = 0;
+    }
+    if (++local_tool_serial == 0) ++local_tool_serial;
+    snprintf(reply->calls[0].id, sizeof(reply->calls[0].id),
+             "gguf_local_%u", local_tool_serial);
+    reply->call_count = 1;
+    reply->has_tool_calls = 1;
+    return 1;
+}
+
+int wb_agent_wrap_local_reply(const char *json, size_t length,
+                              char *completion_json, size_t capacity) {
+    WbAgentReply reply;
+    size_t n = 0;
+    char message[WB_AGENT_ARGUMENTS_MAX + 512];
+    if (!completion_json || !capacity ||
+        !wb_agent_parse_local_reply(json, length, &reply)) return 0;
+    completion_json[0] = 0;
+    if (!append_char(completion_json, capacity, &n, '{') ||
+        !append_json_string(completion_json, capacity, &n, "choices") ||
+        !append_char(completion_json, capacity, &n, ':') ||
+        !append_char(completion_json, capacity, &n, '[') ||
+        !append_char(completion_json, capacity, &n, '{') ||
+        !append_json_string(completion_json, capacity, &n, "message") ||
+        !append_char(completion_json, capacity, &n, ':')) return 0;
+    if (reply.has_tool_calls) {
+        if (!wb_agent_format_assistant_calls(&reply, message, sizeof(message)) ||
+            strlen(message) >= capacity - n) return 0;
+        memcpy(completion_json + n, message, strlen(message));
+        n += strlen(message); completion_json[n] = 0;
+    } else {
+        if (!append_char(completion_json, capacity, &n, '{') ||
+            !append_json_string(completion_json, capacity, &n, "content") ||
+            !append_char(completion_json, capacity, &n, ':') ||
+            !append_json_string(completion_json, capacity, &n, reply.content) ||
+            !append_char(completion_json, capacity, &n, ',') ||
+            !append_json_string(completion_json, capacity, &n, "tool_calls") ||
+            !append_char(completion_json, capacity, &n, ':') ||
+            !append_char(completion_json, capacity, &n, '[') ||
+            !append_char(completion_json, capacity, &n, ']') ||
+            !append_char(completion_json, capacity, &n, '}')) return 0;
+    }
+    return append_char(completion_json, capacity, &n, '}') &&
+           append_char(completion_json, capacity, &n, ']') &&
+           append_char(completion_json, capacity, &n, '}');
+}
+
 int wb_agent_format_assistant_calls(const WbAgentReply *reply, char *out, size_t capacity) {
     size_t n = 0;
     if (!reply || !out || !capacity || !reply->has_tool_calls || reply->call_count != 1) return 0;
@@ -441,7 +513,7 @@ int wb_agent_execute_reply(const WbWorkspace *workspace, WbProposalStore *propos
     if (!workspace || !proposals || !reply || !reply->has_tool_calls ||
         reply->call_count != 1 || !assistant_message || !tool_message) return 0;
     if (!wb_agent_format_assistant_calls(reply, assistant_message, assistant_capacity)) return 0;
-    result = (char *)malloc(WB_AGENT_TOOL_RESULT_MAX);
+    result = (char *)malloc(WB_AGENT_CONTENT_MAX);
     if (!result) {
         if (!wb_agent_format_tool_result(reply->calls[0].id, oom_result, tool_message, tool_capacity)) {
             assistant_message[0] = 0;
@@ -450,7 +522,7 @@ int wb_agent_execute_reply(const WbWorkspace *workspace, WbProposalStore *propos
         return 1;
     }
     if (!wb_tools_dispatch(workspace, proposals, reply->calls[0].name,
-                           reply->calls[0].arguments, result, WB_AGENT_TOOL_RESULT_MAX))
+                           reply->calls[0].arguments, result, WB_AGENT_CONTENT_MAX))
         strcpy(result, "{\"ok\":false,\"error\":\"Tool result exceeded its output limit.\"}");
     if (!wb_agent_format_tool_result(reply->calls[0].id, result, tool_message, tool_capacity)) {
         free(result);
@@ -458,5 +530,112 @@ int wb_agent_execute_reply(const WbWorkspace *workspace, WbProposalStore *propos
         return 0;
     }
     free(result);
+    return 1;
+}
+
+
+int wb_agent_parse_messages(const char *json, WbAgentChatMessage *messages,
+                            size_t capacity, size_t *message_count) {
+    Json root_parser, items;
+    Value root, item, role, content;
+    size_t count = 0;
+    if (!json || !messages || !capacity || !message_count) return 0;
+    *message_count = 0;
+    root_parser.p = json;
+    root_parser.n = strlen(json);
+    root_parser.pos = 0;
+    if (!root_parser.n || root_parser.n > WB_AGENT_RESPONSE_MAX ||
+        !value(&root_parser, &root, 0) || root.type != 'a') return 0;
+    ws(&root_parser);
+    if (root_parser.pos != root_parser.n) return 0;
+    items = root_parser;
+    items.pos = root.start + 1;
+    ws(&items);
+    while (items.pos < root.end && items.p[items.pos] != ']') {
+        char role_text[16];
+        if (count >= capacity || count >= WB_AGENT_CHAT_MESSAGE_MAX ||
+            !value(&items, &item, 0) || item.type != 'o' ||
+            !object_get(&items, item, "role", &role) ||
+            !copy_string(&items, role, role_text, sizeof(role_text), 0) ||
+            !object_get(&items, item, "content", &content)) return 0;
+        if (content.type == 's') {
+            if (!copy_string(&items, content, messages[count].content,
+                             sizeof(messages[count].content), 1)) return 0;
+        } else if (!strcmp(role_text, "assistant") && content.type == 'p' &&
+                   content.end - content.start == 4 &&
+                   !memcmp(items.p + content.start, "null", 4)) {
+            Value calls, call, fn, name;
+            char tool_name[WB_AGENT_TOOL_NAME_MAX];
+            /* llama's chat ABI has no tool_calls field, so preserve the tool
+             * name as assistant text and let the following tool result carry data. */
+            if (!object_get(&items, item, "tool_calls", &calls) || calls.type != 'a' ||
+                array_empty(&items, calls) || array_has_second(&items, calls) ||
+                !array_first(&items, calls, &call) || call.type != 'o' ||
+                !object_get(&items, call, "function", &fn) || fn.type != 'o' ||
+                !object_get(&items, fn, "name", &name) ||
+                !copy_string(&items, name, tool_name, sizeof(tool_name), 0)) return 0;
+            {
+                int written = snprintf(messages[count].content, sizeof(messages[count].content),
+                                       "[assistant requested workspace tool: %s]", tool_name);
+                if (written < 0 || (size_t)written >= sizeof(messages[count].content)) return 0;
+            }
+        } else return 0;
+        if (strcmp(role_text, "system") && strcmp(role_text, "user") &&
+            strcmp(role_text, "assistant") && strcmp(role_text, "tool")) return 0;
+        memcpy(messages[count].role, role_text, strlen(role_text) + 1);
+        ++count;
+        ws(&items);
+        if (items.pos >= root.end) return 0;
+        if (items.p[items.pos] == ',') {
+            ++items.pos;
+            ws(&items);
+        } else if (items.p[items.pos] == ']') {
+            break;
+        } else return 0;
+    }
+    if (!count || items.pos >= root.end || items.p[items.pos] != ']') return 0;
+    *message_count = count;
+    return 1;
+}
+
+
+int wb_agent_parse_request(const char *request_json,
+                           char *messages_json, size_t messages_capacity,
+                           char *tools_json, size_t tools_capacity,
+                           unsigned *max_tokens) {
+    Json j;
+    Value root, messages, tools, tokens;
+    char number[16];
+    char *end = NULL;
+    unsigned long parsed_tokens;
+    size_t number_length;
+    if (!request_json || !messages_json || !messages_capacity ||
+        !tools_json || !tools_capacity || !max_tokens) return 0;
+    messages_json[0] = 0;
+    tools_json[0] = 0;
+    j.p = request_json; j.n = strlen(request_json); j.pos = 0;
+    if (!j.n || j.n > WB_AGENT_RESPONSE_MAX ||
+        !value(&j, &root, 0) || root.type != 'o') return 0;
+    ws(&j);
+    if (j.pos != j.n ||
+        !object_get(&j, root, "messages", &messages) || messages.type != 'a' ||
+        !object_get(&j, root, "tools", &tools) || tools.type != 'a' ||
+        !object_get(&j, root, "max_tokens", &tokens) || tokens.type != 'p')
+        return 0;
+    {
+        size_t offset = 0;
+        if (!raw_value(messages_json, messages_capacity, &offset, request_json, messages)) return 0;
+        offset = 0;
+        if (!raw_value(tools_json, tools_capacity, &offset, request_json, tools)) return 0;
+    }
+    if (!validate_json_type(messages_json, 'a') || !validate_json_type(tools_json, 'a')) return 0;
+    number_length = tokens.end - tokens.start;
+    if (!number_length || number_length >= sizeof(number)) return 0;
+    memcpy(number, request_json + tokens.start, number_length);
+    number[number_length] = 0;
+    if (number[0] == '-' || number[0] == '0' && number[1]) return 0;
+    parsed_tokens = strtoul(number, &end, 10);
+    if (!end || *end || parsed_tokens < 1 || parsed_tokens > 1024) return 0;
+    *max_tokens = (unsigned)parsed_tokens;
     return 1;
 }

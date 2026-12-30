@@ -7,8 +7,8 @@
 #include <stdio.h>
 #include <string.h>
 
-/* OpenOrbis declares the Mouse exports without prototypes. Resolve the verified
- * exports at runtime so a missing mouse module never prevents DS4 startup. */
+/* Keep the platform ABI isolated here: OpenOrbis does not expose typed
+ * prototypes for these exports in every SDK revision. */
 typedef struct {
     uint64_t timestamp;
     uint8_t connected;
@@ -32,21 +32,19 @@ static int mouse_handle = -1;
 static WbMouseReadFn mouse_read_fn;
 static uint32_t previous_buttons;
 static unsigned mouse_retry_polls;
+static unsigned mouse_read_errors;
 
 static int load_mouse_library(void) {
     const char *word;
     char path[160];
     int32_t module = -1;
     static const char *const dirs[] = { "common/lib", "priv/lib" };
-    if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_MOUSE) != 0) {
-        /* The system module may already be loaded; still try resolving its SPRX. */
-    }
+
+    (void)sceSysmoduleLoadModule(ORBIS_SYSMODULE_MOUSE);
     word = sceKernelGetFsSandboxRandomWord();
     if (!word || !word[0]) return -1;
 
     for (unsigned i = 0; i < sizeof(dirs) / sizeof(dirs[0]); ++i) {
-        void *unused = NULL;
-        (void)unused;
         if (snprintf(path, sizeof(path), "/%s/%s/libSceMouse.sprx", word, dirs[i]) >= (int)sizeof(path))
             continue;
         module = (int32_t)sceKernelLoadStartModule(path, 0, NULL, 0, NULL, NULL);
@@ -80,8 +78,13 @@ static void mouse_start(void) {
     if (sceKernelDlsym(module, "sceMouseRead", &address) != 0 || !address) return;
     memcpy(&mouse_read_fn, &address, sizeof(mouse_read_fn));
 
-    if (sceUserServiceGetInitialUser(&user_id) != 0 || user_id < 0) return;
-    if (init_fn() < 0) return;
+    if (sceUserServiceGetInitialUser(&user_id) != 0 || user_id < 0) {
+        mouse_read_fn = NULL;
+        return;
+    }
+    /* A resident service can already be initialized. Opening the device is
+     * still attempted; only a failed open makes polling unavailable. */
+    (void)init_fn();
     mouse_handle = open_fn(user_id, 0, 0, &param);
     if (mouse_handle < 0) mouse_read_fn = NULL;
 }
@@ -91,10 +94,14 @@ int wb_ps4_mouse_poll(WbMouseState *state) {
     int32_t count;
     if (!state) return 0;
     memset(state, 0, sizeof(*state));
+
     if (mouse_handle < 0 || !mouse_read_fn) {
         if (!mouse_attempted || ++mouse_retry_polls >= 120) {
             mouse_attempted = 0;
             mouse_retry_polls = 0;
+            mouse_read_errors = 0;
+            mouse_handle = -1;
+            mouse_read_fn = NULL;
             mouse_start();
         }
     }
@@ -102,7 +109,21 @@ int wb_ps4_mouse_poll(WbMouseState *state) {
 
     memset(samples, 0, sizeof(samples));
     count = mouse_read_fn(mouse_handle, samples, 16);
-    if (count < 0) return 0;
+    if (count < 0) {
+        /* USB devices can briefly disappear while the system is changing
+         * focus or power state. Don't poison button-edge state or repeatedly
+         * report a connected device; schedule a clean reopen after a short
+         * run of failed reads. */
+        previous_buttons = 0;
+        if (++mouse_read_errors >= 3) {
+            mouse_handle = -1;
+            mouse_read_fn = NULL;
+            mouse_attempted = 0;
+            mouse_retry_polls = 119;
+        }
+        return 0;
+    }
+    mouse_read_errors = 0;
     if (count > 16) count = 16;
 
     state->available = 1;

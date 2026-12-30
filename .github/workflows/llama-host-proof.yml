@@ -1,0 +1,50 @@
+name: llama.cpp host proof
+
+on:
+  push:
+    branches: [qwen-coder-spike]
+    paths:
+      - ".github/workflows/llama-host-proof.yml"
+      - "docs/QWEN_CODER_BACKEND_SPIKE.md"
+      - "scripts/build_llama_host.sh"
+      - "CMakeLists.txt"
+      - "src/ai/**"
+      - "tests/**"
+  pull_request:
+    branches: [workbench-gui]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Workbench
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned llama.cpp source
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: 7bbd213072979b31829186d401fdfd8bd917e655
+          path: vendor/llama.cpp
+          submodules: recursive
+
+      - name: Validate host build and smoke scripts
+        run: bash -n scripts/build_llama_host.sh scripts/run_qwen_host_smoke.sh
+
+      - name: Configure Workbench GGUF backend against pinned llama.cpp
+        run: |
+          cmake -S . -B build/workbench-llama \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=OFF \
+            -DLLAMA_CPP_SOURCE_DIR="${GITHUB_WORKSPACE}/vendor/llama.cpp"
+
+      - name: Build Workbench GGUF backend and lifecycle smoke test
+        run: cmake --build build/workbench-llama --config Release --parallel 2 --target workbench_llama_backend_smoke
+
+      - name: Run backend lifecycle smoke test
+        run: build/workbench-llama/workbench_llama_backend_smoke

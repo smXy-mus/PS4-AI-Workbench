@@ -12,6 +12,10 @@ void wb_app_handle(unsigned pressed, WbKeyboardFn keyboard);
 void wb_app_draw(void);
 /* Returns and clears a queued natural-language task for Garlic's resident model. */
 int wb_app_take_task(char *out, size_t capacity);
+/* GGUF backend controls: activation runs off-thread; completion is local CPU inference. */
+int wb_app_model_ready(void);
+int wb_app_model_complete(const char *task, char *out, size_t capacity,
+                          int (*cancelled)(void *), void *cancel_context);
 
 #include "proposals.h"
 #include "workspace_c.h"

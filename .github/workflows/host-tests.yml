@@ -1,8 +1,9 @@
 name: Host tests
 
+# Includes the isolated Qwen backend contract and fake-runtime tests, including callback-failure and cancellation-retry paths.
 on:
   push:
-    branches: [main, garlic-integration, workbench-gui]
+    branches: [main, garlic-integration, workbench-gui, qwen-coder-spike]
   pull_request:
 
 jobs:
@@ -10,6 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout pinned curl headers
+        uses: actions/checkout@v4
+        with:
+          repository: curl/curl
+          ref: 57495c64871d18905a0941db9196ef90bafe9a29
+          path: vendor/curl
       - name: Checkout pinned Garlic source
         uses: actions/checkout@v4
         with:
@@ -19,11 +26,12 @@ jobs:
       - name: Validate build scripts
         run: |
           bash -n scripts/apply_garlic_workbench.sh scripts/build_beta_pkg.sh
-          python3 -m py_compile scripts/patch_garlic_main.py
+          python3 -m py_compile scripts/patch_garlic_main.py scripts/test_garlic_bridge.py
       - name: Apply Workbench overlay (idempotent)
         run: |
           bash scripts/apply_garlic_workbench.sh
           bash scripts/apply_garlic_workbench.sh
+          python3 scripts/test_garlic_bridge.py
           grep -q 'wb_app_handle(wb_buttons, keyboard)' vendor/garlic-llm/chat/main.c
           grep -q '#include "workbench_app.h"' vendor/garlic-llm/chat/main.c
           grep -q 'ui_backdrop_draw();' vendor/garlic-llm/chat/main.c

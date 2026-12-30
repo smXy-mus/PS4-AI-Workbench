@@ -33,6 +33,20 @@ if [[ ! -x "$TOOLCHAIN/OpenOrbis/PS4Toolchain/bin/linux/create-gp4" ||
   exit 3
 fi
 
+# Build the pinned CPU-only GGUF runtime for the same OpenOrbis sysroot
+# used by Garlic, then make its archives available to build_chat.py's final link.
+if ! git -C "$ROOT/vendor/llama.cpp" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  echo "Pinned llama.cpp checkout is missing; GGUF runtime cannot be linked." >&2
+  exit 5
+fi
+GARLIC_TOOLCHAIN="$TOOLCHAIN" \
+LLAMA_CPP_SOURCE_DIR="$ROOT/vendor/llama.cpp" \
+CURL_SOURCE_DIR="$ROOT/vendor/curl" \
+MBEDTLS_SOURCE_DIR="$ROOT/vendor/mbedtls" \
+  bash "$ROOT/scripts/build_llama_ps4.sh"
+export WB_GGUF_LIB_DIR="$ROOT/build/llama-ps4"
+export WB_TRANSPORT_LIB_DIR="$ROOT/build/llama-ps4/lib"
+
 bash "$ROOT/scripts/apply_garlic_workbench.sh"
 (
   cd "$UPSTREAM"

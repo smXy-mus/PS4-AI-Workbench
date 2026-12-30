@@ -2,8 +2,94 @@
 
 #include <assert.h>
 #include <string.h>
+#include <stdio.h>
 
 int main(void) {
+    {
+        const char *history =
+            "[{\"role\":\"system\",\"content\":\"system\"},"
+            "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"t1\","
+            "\"type\":\"function\",\"function\":{\"name\":\"read_workspace_file\",\"arguments\":\"{}\"}}]},"
+            "{\"role\":\"tool\",\"tool_call_id\":\"t1\",\"content\":\"{\\\"ok\\\":true}\"}]";
+        WbAgentChatMessage parsed[WB_AGENT_CHAT_MESSAGE_MAX];
+        size_t count = 0;
+        assert(wb_agent_parse_messages(history, parsed, WB_AGENT_CHAT_MESSAGE_MAX, &count));
+        assert(count == 3);
+        assert(!strcmp(parsed[1].role, "assistant"));
+        assert(strstr(parsed[1].content, "read_workspace_file") != NULL);
+        assert(!strcmp(parsed[2].role, "tool"));
+        assert(strstr(parsed[2].content, "\"ok\"") != NULL);
+        assert(!wb_agent_parse_messages(
+            "[{\"role\":\"assistant\",\"content\":null}]",
+            parsed, WB_AGENT_CHAT_MESSAGE_MAX, &count));
+    }
+
+
+    {
+        const char *tool_history =
+            "{\"model\":\"GGUF-local\",\"messages\":[{\"role\":\"system\",\"content\":\"system\"},"
+            "{\"role\":\"user\",\"content\":\"edit file\"},"
+            "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"gguf_local_1\","
+            "\"type\":\"function\",\"function\":{\"name\":\"read_workspace_file\",\"arguments\":\"{}\"}}]},"
+            "{\"role\":\"tool\",\"tool_call_id\":\"gguf_local_1\",\"content\":\"{\\\"ok\\\":true}\"}],"
+            "\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"read_workspace_file\"}}],"
+            "\"max_tokens\":128}";
+        char parsed_messages[8192], parsed_tools[4096];
+        unsigned parsed_max_tokens = 0;
+        assert(wb_agent_parse_request(tool_history, parsed_messages, sizeof(parsed_messages),
+                                      parsed_tools, sizeof(parsed_tools), &parsed_max_tokens));
+        assert(parsed_max_tokens == 128);
+        assert(strstr(parsed_messages, "\"tool_call_id\"") != NULL);
+        assert(strstr(parsed_tools, "read_workspace_file") != NULL);
+    }
+
+
+    {
+        const char *request_json =
+            "{\"model\":\"GGUF-local\",\"messages\":[{\"role\":\"system\",\"content\":\"system\"},"
+            "{\"role\":\"user\",\"content\":\"inspect files\"}],\"tools\":[],\"max_tokens\":256}";
+        char parsed_messages[4096], parsed_tools[4096];
+        unsigned parsed_max_tokens = 0;
+        assert(wb_agent_parse_request(request_json, parsed_messages, sizeof(parsed_messages),
+                                      parsed_tools, sizeof(parsed_tools), &parsed_max_tokens));
+        assert(parsed_max_tokens == 256);
+        assert(strstr(parsed_messages, "\"role\":\"user\"") != NULL);
+        assert(!strcmp(parsed_tools, "[]"));
+        assert(!wb_agent_parse_request("{\"messages\":[],\"tools\":{},\"max_tokens\":0}",
+                                       parsed_messages, sizeof(parsed_messages),
+                                       parsed_tools, sizeof(parsed_tools), &parsed_max_tokens));
+    }
+
+
+    {
+        const char *answer_json = "{\"answer\":\"GGUF local reply\"}";
+        const char *call_json = "{\"tool_call\":{\"name\":\"read_workspace_file\",\"arguments\":{\"path\":\"notes.txt\",\"max_bytes\":2048}}}";
+        WbAgentReply local;
+        char wrapped[8192];
+        assert(wb_agent_parse_local_reply(answer_json, strlen(answer_json), &local));
+        assert(!local.has_tool_calls && !strcmp(local.content, "GGUF local reply"));
+        assert(wb_agent_wrap_local_reply(answer_json, strlen(answer_json), wrapped, sizeof(wrapped)));
+        assert(wb_agent_parse_completion(wrapped, strlen(wrapped), &local));
+        assert(!local.has_tool_calls && !strcmp(local.content, "GGUF local reply"));
+        assert(wb_agent_parse_local_reply(call_json, strlen(call_json), &local));
+        assert(local.has_tool_calls && local.call_count == 1);
+        {
+            char first_id[WB_AGENT_TOOL_ID_MAX];
+            snprintf(first_id, sizeof(first_id), "%s", local.calls[0].id);
+            assert(wb_agent_parse_local_reply(call_json, strlen(call_json), &local));
+            assert(strcmp(first_id, local.calls[0].id) != 0);
+        }
+        assert(!strcmp(local.calls[0].name, "read_workspace_file"));
+        assert(!strcmp(local.calls[0].arguments, "{\"path\":\"notes.txt\",\"max_bytes\":2048}"));
+        assert(wb_agent_wrap_local_reply(call_json, strlen(call_json), wrapped, sizeof(wrapped)));
+        assert(wb_agent_parse_completion(wrapped, strlen(wrapped), &local));
+        assert(local.has_tool_calls && !strcmp(local.calls[0].name, "read_workspace_file"));
+        assert(!wb_agent_parse_local_reply("{\"answer\":\"x\",\"tool_call\":{}}", strlen("{\"answer\":\"x\",\"tool_call\":{}}"), &local));
+        assert(!wb_agent_parse_local_reply("{\"answer\":\"\"}", strlen("{\"answer\":\"\"}"), &local));
+        assert(!wb_agent_parse_local_reply("{\"tool_call\":{\"name\":\"x\",\"arguments\":[]}}", strlen("{\"tool_call\":{\"name\":\"x\",\"arguments\":[]}}"), &local));
+    }
+
+
     const char *response =
         "{\"choices\":[{\"message\":{\"content\":null,\"tool_calls\":[{\"id\":\"call_abc_1\","
         "\"type\":\"function\",\"function\":{\"name\":\"read_workspace_file\","
@@ -89,6 +175,23 @@ int main(void) {
 
     assert(!wb_agent_parse_completion("{broken", 7, &reply));
     assert(!wb_agent_parse_completion(response, WB_AGENT_RESPONSE_MAX + 1u, &reply));
+
+    {
+        const char *chat =
+            "[{\"role\":\"system\",\"content\":\"You are local.\"},"
+            "{\"role\":\"user\",\"content\":\"Hello\\nworld\"}]";
+        WbAgentChatMessage parsed[WB_AGENT_CHAT_MESSAGE_MAX];
+        size_t parsed_count = 0;
+        assert(wb_agent_parse_messages(chat, parsed, WB_AGENT_CHAT_MESSAGE_MAX, &parsed_count));
+        assert(parsed_count == 2);
+        assert(!strcmp(parsed[0].role, "system"));
+        assert(!strcmp(parsed[1].role, "user"));
+        assert(!strcmp(parsed[1].content, "Hello\\nworld"));
+        assert(!wb_agent_parse_messages("[{\"role\":\"developer\",\"content\":\"x\"}]",
+                                        parsed, WB_AGENT_CHAT_MESSAGE_MAX, &parsed_count));
+        assert(!wb_agent_parse_messages("[{\"role\":\"user\",\"content\":null}]",
+                                        parsed, WB_AGENT_CHAT_MESSAGE_MAX, &parsed_count));
+    }
 
     {
         const char *object_args =
