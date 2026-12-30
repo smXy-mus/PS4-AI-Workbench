@@ -14,7 +14,7 @@ python3 - "$UPSTREAM/build_chat.py" <<'PY2'
 import pathlib,sys
 p=pathlib.Path(sys.argv[1]);s=p.read_text(encoding="utf-8")
 old=['"-lSceSystemService", "-lSceNet", "-lSceKeyboard"]','"-lSceSystemService", "-lSceNet"]']
-new='"-lSceSystemService", "-lSceNet", "-lSceKeyboard", "-lSceHttp", "-lSceSsl"'
+new='"-lSceSystemService", "-lSceNet", "-lSceKeyboard", "-lSceHttp", "-lSceSsl"]'
 if new not in s:
  m=[x for x in old if x in s]
  if len(m)!=1: raise SystemExit("Cannot safely add SceHttp/SceSsl linker libraries")
