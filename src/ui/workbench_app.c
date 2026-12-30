@@ -961,11 +961,12 @@ void wb_app_draw(void) {
         load_result = model_load_result;
         snprintf(active_id, sizeof(active_id), "%s", active_model_id);
         pthread_mutex_unlock(&model_load_lock);
-        if (load_state == 1) snprintf(detail, sizeof(detail), "Loading GGUF model %s\nThis may take a while. Keep the console powered on.", model_load_id);
+        if (state == 1 && total && load_state == 2) snprintf(detail, sizeof(detail), "ACTIVE GGUF MODEL: %s\n\nDownloading %s\n%llu / %llu bytes · %llu%%\n\nThe active model remains available. Press Square to cancel the download.", active_id, model_download_id, (unsigned long long)received, (unsigned long long)total, (unsigned long long)((received * 100u) / total));
+        else if (state == 1 && total) snprintf(detail, sizeof(detail), "Downloading %s\n%llu / %llu bytes · %llu%%\n\nKeep the console powered on. Press Square to cancel safely.", model_download_id, (unsigned long long)received, (unsigned long long)total, (unsigned long long)((received * 100u) / total));
+        else if (load_state == 1) snprintf(detail, sizeof(detail), "Loading GGUF model %s\nThis may take a while. Keep the console powered on.", model_load_id);
         else if (load_state == 2) snprintf(detail, sizeof(detail), "ACTIVE GGUF MODEL: %s\nResult: loaded successfully. Chat uses this local CPU model.\n\nModel switching requires an app restart for now.", active_id);
         else if (load_state == 3) snprintf(detail, sizeof(detail), "GGUF model load failed (code %d).\nCheck that the verified file exists and that enough memory is available.", load_result);
-        else if (state == 1 && total) snprintf(detail, sizeof(detail), "Downloading %s\n%llu / %llu bytes · %llu%%\n\nKeep the console powered on. Press Square to cancel safely. After download, press R1 to load the GGUF model.", model_download_id, (unsigned long long)received, (unsigned long long)total, (unsigned long long)((received * 100u) / total));
-        else if (state == 2) snprintf(detail, sizeof(detail), "%s\nResult code: %d\n\nVerified GGUF files are stored under /data/ai-workbench/models/. Press R1 to load the selected model.", result == 0 ? "Download verified successfully." : "Download failed; a partial file may be resumed.", result);
+        else if (state == 2) snprintf(detail, sizeof(detail), "%s\nResult code: %d\n\nVerified GGUF files are stored under /data/ai-workbench/models/. Use Load selected GGUF to activate.", result == 0 ? "Download verified successfully." : "Download failed; a partial file may be resumed.", result);
         else snprintf(detail, sizeof(detail), "Qwen: 2.50 GB · general assistant and coding\nDeepSeek Coder: 4.08 GB · coding specialist\n\nCross downloads with HTTPS + SHA-256. R1 loads the selected verified GGUF into the local inference runtime.");
         SetRow rows[3] = {
             {q->display_name, "Cross / double-click · download Qwen", NULL, SR_ACTION, 0},
