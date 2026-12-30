@@ -86,6 +86,7 @@ assert "if (wb_app_model_ready())" in api_run
 assert "wb_app_model_complete(task, gguf_answer, sizeof(gguf_answer))" in api_run
 
 # The Model Manager's selected verified GGUF must reach the real backend ABI.
+ui = (ROOT / "src" / "ui" / "workbench_app.c").read_text(encoding="utf-8")
 ui_header = (ROOT / "src" / "ui" / "workbench_app.h").read_text(encoding="utf-8")
 for required in (
     '#include "workbench_llama_backend.h"',
