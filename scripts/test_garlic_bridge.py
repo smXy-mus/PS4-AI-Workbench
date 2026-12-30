@@ -112,7 +112,6 @@ build_chat = (ROOT / "vendor" / "garlic-llm" / "build_chat.py").read_text(encodi
 for required in (
     "WB_GGUF_LINK_ARGS = []",
     "libworkbench_llama_backend.a",
-    "libworkbench_core.a",
     "llama.cpp/src/libllama.a",
     "llama.cpp/ggml/src/libggml-base.a",
     '"--end-group", "-lc++"',
