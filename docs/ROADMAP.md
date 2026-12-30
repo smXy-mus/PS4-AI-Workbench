@@ -80,12 +80,16 @@ A release cannot be called local-first unless general chat works with no workspa
 A beta is ready only when the live agent loop and task UI are connected, the integrated PKG builds reproducibly, and a tester can install and launch it on actual PS4 hardware. The first beta may restrict editing to supported text files; unsupported formats must be clearly identified rather than silently mishandled. Firmware and model capabilities must be listed only for configurations actually verified.
 
 
-## Alternative coding-model investigation (separate branch)
-- [ ] Select and checksum an authorized Qwen2.5-Coder-3B-Instruct GGUF artifact.
-- [ ] Prove pinned llama.cpp host inference and memory behavior at bounded contexts.
-- [ ] Build a backend-neutral interface and fake-backend tests without changing Garlic baseline.
-- [ ] Cross-compile a CPU-only llama.cpp smoke-test binary for PS4/OpenOrbis.
+## GGUF runtime investigation (separate from Garlic baseline)
+- [x] Pin llama.cpp revision 7bbd213072979b31829186d401fdfd8bd917e655 and build a Linux CPU CLI proof.
+- [x] Define backend-neutral model lifecycle interface and fake-backend tests.
+- [x] Add a first CPU-only llama.cpp backend source with GGUF signature validation, chat-template formatting, tokenization, batched prompt evaluation, generation, output polling, cancellation, and unload.
+- [x] Add optional CMake target and CI step to compile the adapter against the pinned source (result still pending).
+- [ ] Verify the adapter builds and links on the Linux host.
+- [ ] Add tool-call serialization/dispatch to the GGUF chat template path.
+- [ ] Cross-compile llama.cpp and the adapter for PS4/OpenOrbis.
+- [ ] Connect model selection/loading and chat UI without loading Garlic and GGUF models simultaneously.
 - [ ] Measure actual model load, peak memory, tokens/sec, cancellation, and stability on PS4 Slim.
-- [ ] Integrate Qwen into Workbench only after all previous gates pass; preserve the Garlic baseline until then.
+- [ ] Integrate the GGUF backend only after host and device gates pass; preserve the Garlic baseline until then.
 
 See [Qwen Coder backend feasibility spike](QWEN_CODER_BACKEND_SPIKE.md). This investigation does not imply that GGUF loads in Garlic or that llama.cpp currently runs on PS4.
