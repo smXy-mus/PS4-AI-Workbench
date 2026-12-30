@@ -130,7 +130,7 @@ if(MBEDTLS_SOURCE_DIR AND CURL_SOURCE_DIR)
   RECV_TYPE_ARG4=int RECV_TYPE_RETV=ssize_t
   SEND_TYPE_ARG1=int SEND_QUAL_ARG2= SEND_TYPE_ARG2=const\ void*
   SEND_TYPE_ARG3=size_t SEND_TYPE_ARG4=int SEND_TYPE_RETV=ssize_t
-  SIZEOF_CURL_OFF_T=8)
+  SIZEOF_CURL_OFF_T=8 SOL_IP=IPPROTO_IP)
  add_subdirectory(${CURL_SOURCE_DIR} ${CMAKE_BINARY_DIR}/curl EXCLUDE_FROM_ALL)
  if(TARGET libcurl_static)
   target_compile_definitions(libcurl_static PRIVATE ${_wb_curl_platform_defs})
