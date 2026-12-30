@@ -132,7 +132,7 @@ assert "sceHttpSetAutoRedirect(tpl, false)" in downloader
 assert "sceHttpGetAllResponseHeaders(req,&raw,&raw_size)" in downloader
 assert 'strncmp(out,"https://",8)==0' in downloader
 assert "if(++redirects>8)" in downloader
-assert 'fprintf(stderr,"[WB-DL] redirect %d: %s -> %s\\\\n"' in downloader
+assert 'fprintf(stderr,"[WB-DL] redirect %d: %s -> %s\\n"' in downloader
 assert 'memcmp(magic,"GGUF",4)!=0' in downloader
 assert "wb_sha256_final(&c,digest)" in downloader
 
