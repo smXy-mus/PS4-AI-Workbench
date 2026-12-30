@@ -554,9 +554,18 @@ int wb_agent_parse_messages(const char *json, WbAgentChatMessage *messages,
             !value(&items, &item, 0) || item.type != 'o' ||
             !object_get(&items, item, "role", &role) ||
             !copy_string(&items, role, role_text, sizeof(role_text), 0) ||
-            !object_get(&items, item, "content", &content) ||
-            !copy_string(&items, content, messages[count].content,
-                         sizeof(messages[count].content), 1)) return 0;
+            !object_get(&items, item, "content", &content)) return 0;
+        if (content.type == 's') {
+            if (!copy_string(&items, content, messages[count].content,
+                             sizeof(messages[count].content), 1)) return 0;
+        } else if (!strcmp(role_text, "assistant") && content.type == 'p' &&
+                   content.end - content.start == 4 &&
+                   !memcmp(items.p + content.start, "null", 4)) {
+            /* Tool-call assistant messages have null content; retain a short
+             * assistant marker because llama's chat ABI has no tool_calls field. */
+            snprintf(messages[count].content, sizeof(messages[count].content),
+                     "%s", "[assistant requested a workspace tool]");
+        } else return 0;
         if (strcmp(role_text, "system") && strcmp(role_text, "user") &&
             strcmp(role_text, "assistant") && strcmp(role_text, "tool")) return 0;
         memcpy(messages[count].role, role_text, strlen(role_text) + 1);
@@ -572,5 +581,46 @@ int wb_agent_parse_messages(const char *json, WbAgentChatMessage *messages,
     }
     if (!count || items.pos >= root.end || items.p[items.pos] != ']') return 0;
     *message_count = count;
+    return 1;
+}
+
+
+int wb_agent_parse_request(const char *request_json,
+                           char *messages_json, size_t messages_capacity,
+                           char *tools_json, size_t tools_capacity,
+                           unsigned *max_tokens) {
+    Json j;
+    Value root, messages, tools, tokens;
+    char number[16];
+    char *end = NULL;
+    unsigned long value;
+    WbAgentChatMessage parsed[WB_AGENT_CHAT_MESSAGE_MAX];
+    size_t count = 0, number_length;
+    if (!request_json || !messages_json || !messages_capacity ||
+        !tools_json || !tools_capacity || !max_tokens) return 0;
+    messages_json[0] = 0;
+    tools_json[0] = 0;
+    j.p = request_json; j.n = strlen(request_json); j.pos = 0;
+    if (!j.n || j.n > WB_AGENT_SESSION_JSON_MAX ||
+        !value(&j, &root, 0) || root.type != 'o') return 0;
+    ws(&j);
+    if (j.pos != j.n ||
+        !object_get(&j, root, "messages", &messages) || messages.type != 'a' ||
+        !object_get(&j, root, "tools", &tools) || tools.type != 'a' ||
+        !object_get(&j, root, "max_tokens", &tokens) || tokens.type != 'p')
+        return 0;
+    if (!raw_value(messages_json, messages_capacity, &(size_t){0}, request_json, messages)) return 0;
+    if (!raw_value(tools_json, tools_capacity, &(size_t){0}, request_json, tools)) return 0;
+    if (!wb_agent_parse_messages(messages_json, parsed, WB_AGENT_CHAT_MESSAGE_MAX, &count))
+        return 0;
+    if (!validate_json_type(tools_json, 'a')) return 0;
+    number_length = tokens.end - tokens.start;
+    if (!number_length || number_length >= sizeof(number)) return 0;
+    memcpy(number, request_json + tokens.start, number_length);
+    number[number_length] = 0;
+    if (number[0] == '-' || number[0] == '0' && number[1]) return 0;
+    value = strtoul(number, &end, 10);
+    if (!end || *end || value < 1 || value > 1024) return 0;
+    *max_tokens = (unsigned)value;
     return 1;
 }
