@@ -1110,7 +1110,23 @@ void wb_app_draw(void) {
         else if (state == 2 && result == -12) snprintf(detail, sizeof(detail), "Download rejected: unsafe or invalid catalog filename.\n\nNo network request was started.");
         else if (state == 2 && result == -13) snprintf(detail, sizeof(detail), "Download rejected: catalog SHA-256 must contain exactly 64 hexadecimal characters.\n\nNo network request was started.");
         else if (state == 2 && result == -14) snprintf(detail, sizeof(detail), "Download rejected: catalog entry is incomplete.");
-        else if (state == 2) snprintf(detail, sizeof(detail), "Download failed (code %d).\n\nA partial file may be resumed. Check free storage and network connectivity.", result);
+        else if (state == 2 && result == -21) snprintf(detail, sizeof(detail), "Download failed: HTTPS template creation failed.");
+        else if (state == 2 && result == -22) snprintf(detail, sizeof(detail), "Download failed: HTTPS connection creation failed.");
+        else if (state == 2 && result == -23) snprintf(detail, sizeof(detail), "Download failed: HTTP request creation failed.");
+        else if (state == 2 && result == -24) snprintf(detail, sizeof(detail), "Download failed: resume header rejected.");
+        else if (state == 2 && result == -25) snprintf(detail, sizeof(detail), "Download failed: HTTPS request could not be sent.");
+        else if (state == 2 && result == -26) snprintf(detail, sizeof(detail), "Download failed: HTTP response status unavailable.");
+        else if (state == 2 && result <= -1000 && result > -2000) snprintf(detail, sizeof(detail), "Hugging Face HTTP status: %d.", -result - 1000);
+        else if (state == 2 && result == -29) snprintf(detail, sizeof(detail), "Download failed while reading server response.");
+        else if (state == 2 && result == -30) snprintf(detail, sizeof(detail), "Download failed while writing model data; check storage.");
+        else if (state == 2 && result == -31) snprintf(detail, sizeof(detail), "Server sent more bytes than the catalog size.");
+        else if (state == 2 && result == -32) snprintf(detail, sizeof(detail), "Could not flush model data to storage.");
+        else if (state == 2 && result == -33) snprintf(detail, sizeof(detail), "Download incomplete: received size differs from catalog.");
+        else if (state == 2 && result == -34) snprintf(detail, sizeof(detail), "Verified file could not be renamed into place.");
+        else if (state == 2 && result == -39) snprintf(detail, sizeof(detail), "Downloaded file is not valid GGUF.");
+        else if (state == 2 && result == -37) snprintf(detail, sizeof(detail), "Downloaded file size differs from catalog.");
+        else if (state == 2 && result == -36) snprintf(detail, sizeof(detail), "Downloaded file SHA-256 differs from catalog.");
+        else if (state == 2) snprintf(detail, sizeof(detail), "Download failed (code %d). Error now identifies the failing stage.", result);
         else snprintf(detail, sizeof(detail), "Qwen: 2.50 GB · general assistant and coding\nDeepSeek Coder: 4.08 GB · coding specialist\n\nCross downloads with HTTPS + SHA-256. R1 loads the selected verified GGUF into the local inference runtime.");
         SetRow rows[3] = {
             {q->display_name, "Cross / double-click · download Qwen", NULL, SR_ACTION, 0},
