@@ -20,6 +20,7 @@
 #define WB_HTTP_AGENT "PS4-AI-Workbench/0.2"
 #define WB_DOWNLOAD_CHUNK (64u*1024u)
 static int g_net_pool=-1,g_ssl_ctx=-1,g_http_ctx=-1;
+static int g_last_http_errno;
 static pthread_mutex_t g_cancel_lock=PTHREAD_MUTEX_INITIALIZER;
 static int g_cancel_requested;
 static int download_cancelled(void){int value;pthread_mutex_lock(&g_cancel_lock);value=g_cancel_requested;pthread_mutex_unlock(&g_cancel_lock);return value;}
@@ -57,6 +58,7 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  uint64_t existing=0,received=0,total=0;
  FILE*fp=NULL;
  struct stat st;
+ g_last_http_errno=0;
  if(!url||strncmp(url,"https://",8)!=0)return -11;
  if(!safe_filename(filename))return -12;
  if(!expected_sha256||strlen(expected_sha256)!=64)return -13;
@@ -79,7 +81,7 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
  req=sceHttpCreateRequestWithURL(conn,ORBIS_METHOD_GET,url,0);if(req<0){result=-23;goto done;}
  if(existing){snprintf(range,sizeof(range),"bytes=%llu-",(unsigned long long)existing);if(sceHttpAddRequestHeader(req,"Range",range,0)<0){result=-24;goto done;}}
  /* Capture the request-local Orbis errno before deleting the request. */
- {int send_result=sceHttpSendRequest(req,NULL,0);if(send_result<0){int last_errno=0;int errno_result=sceHttpGetLastErrno(req,&last_errno);if(errno_result>=0)result=-260000000-(last_errno&0x00ffffff);else result=-250000000-(send_result&0x00ffffff);goto done;}}if(sceHttpGetStatusCode(req,&status)<0){result=-26;goto done;}
+ {int send_result=sceHttpSendRequest(req,NULL,0);if(send_result<0){int last_errno=0;int errno_result=sceHttpGetLastErrno(req,&last_errno);if(errno_result>=0){g_last_http_errno=last_errno;result=-260000000-(last_errno&0x00ffffff);}else result=-250000000-(send_result&0x00ffffff);goto done;}}if(sceHttpGetStatusCode(req,&status)<0){result=-26;goto done;}
  if(download_cancelled()){result=-5;goto done;}
  if(existing&&status==206)append=1;else if(status==200){existing=0;append=0;}else {result=-1000-status;goto done;}
  if(sceHttpGetResponseContentLength(req,&len_type,&content_length)==0&&len_type==ORBIS_HTTP_CONTENTLEN_EXIST)total=(uint64_t)content_length+(append?existing:0);
@@ -96,5 +98,6 @@ int wb_model_download_https_verified(const char*url,const char*filename,uint64_t
 done:
  if(fp)fclose(fp);close_request(req,conn,tpl);free(buffer);return result;
 }
+int wb_model_download_last_errno(void){return g_last_http_errno;}
 int wb_model_download_catalog(const char*model_id,WbModelDownloadProgress progress,void*user){const WbModelCatalogEntry*m=wb_model_catalog_find(model_id);if(!m)return -10;return wb_model_download_https_verified(m->download_url,m->filename,m->approximate_file_bytes,m->sha256,progress,user);}
 int wb_model_verify_catalog_file(const char*model_id){const WbModelCatalogEntry*m=wb_model_catalog_find(model_id);char path[256];if(!m)return -10;if(snprintf(path,sizeof(path),"%s/%s",WB_MODEL_DIR,m->filename)>=(int)sizeof(path))return -3;return verify_file(path,m->approximate_file_bytes,m->sha256);}
