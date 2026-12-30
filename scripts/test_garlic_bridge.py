@@ -83,6 +83,14 @@ assert "static void wb_run_local_agent_task(const char *task)" in api_run
 assert "wb_agent_session_run(&config, answer, sizeof(answer), &rounds)" in api_run
 assert "config.dispatch = (workspace && proposals) ? wb_local_agent_dispatch : NULL;" in api_run
 
+# Keep the PS4 HTTP downloader aligned with the OpenOrbis header contract.
+downloader = (ROOT / "src" / "ai" / "workbench_model_download_ps4.c").read_text(encoding="utf-8")
+assert "#include <stdbool.h>" in downloader
+assert "sceHttpSetAutoRedirect(tpl, true);" in downloader
+assert "sceHttpSetAutoRedirect(tpl,1)<0" not in downloader
+assert 'memcmp(magic,"GGUF",4)!=0' in downloader
+assert "wb_sha256_final(&c,digest)" in downloader
+
 # Model Manager and file-edit workflow are part of the shipped UI/agent contract.
 ui = (ROOT / "src" / "ui" / "workbench_app.c").read_text(encoding="utf-8")
 input_h = (ROOT / "src" / "ui" / "workbench_input_ps4.h").read_text(encoding="utf-8")
