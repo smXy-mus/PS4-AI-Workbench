@@ -91,7 +91,7 @@ ui_header = (ROOT / "src" / "ui" / "workbench_app.h").read_text(encoding="utf-8"
 for required in (
     '#include "workbench_llama_backend.h"',
     '#include "workbench_agent_protocol.h"',
-    "wb_model_backend_initialize_llama(&gguf_backend, path, NULL)",
+    "wb_model_backend_initialize_llama(&gguf_backend, path, options)",
     "wb_model_backend_begin(&gguf_backend, &request)",
     "wb_model_backend_poll(&gguf_backend, chunk, sizeof(chunk), &state)",
     "int wb_app_model_ready(void)",
