@@ -185,9 +185,22 @@ void generation_worker(LlamaBackendState * state,
 
 int backend_initialize(void * opaque, const char * model_path,
                        const char * runtime_options_json) {
-    (void)runtime_options_json;
     LlamaBackendState * state = static_cast<LlamaBackendState *>(opaque);
     if (!state || state->initialized || !model_path || !model_path[0]) return -1;
+
+    /* Accept a small, bounded runtime-options object. Model Manager currently
+     * supplies only context_tokens; invalid values are rejected, never guessed. */
+    if (runtime_options_json && runtime_options_json[0]) {
+        const char * key = std::strstr(runtime_options_json, "context_tokens");
+        if (key) {
+            const char * colon = std::strchr(key, ':');
+            if (!colon) return -1;
+            char * end = nullptr;
+            const unsigned long value = std::strtoul(colon + 1, &end, 10);
+            if (end == colon + 1 || value < 512 || value > 4096) return -1;
+            state->context_tokens = static_cast<uint32_t>(value);
+        }
+    }
 
     uint64_t file_bytes = 0;
     if (!read_gguf_header(model_path, &file_bytes)) return -1;
