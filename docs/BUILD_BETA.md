@@ -26,7 +26,7 @@ Expected output:
 vendor/garlic-llm/build/chat/IV0000-PSAI00029_00-PS4LOCALAICHAT29.pkg
 ```
 
-The package does not contain the 27B weights. They remain external and must be installed in the location expected by Garlic's model index. The script does not upload or install anything on the console.
+The PKG contains no model weights. The GGUF Model Manager downloads the selected model separately into `/data/ai-workbench/models/` and verifies its SHA-256 before activation; this is separate from Garlic's legacy model index. The workflow does not install anything on the console.
 
 ## Important limits
 
